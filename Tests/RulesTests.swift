@@ -238,4 +238,51 @@ final class RulesTests: XCTestCase {
         XCTAssertTrue(Pause.isValid("check messages"))
         XCTAssertTrue(Prefs.isOn(Pause.key, defaults), "pauza domyślnie włączona")
     }
+
+    // MARK: Bezpieczeństwo
+
+    func testRemoteConfigCannotAddDomains() {
+        XCTAssertTrue(config.allowsRemote(config), "ten sam plik jest w porządku")
+        var fewer = config
+        fewer.services[0].features.removeLast()
+        XCTAssertTrue(config.allowsRemote(fewer), "zmiana reguł bez nowych domen jest w porządku")
+
+        var phishingURL = config
+        phishingURL.services[0].url = URL(string: "https://instagram.com.zly.pl/login")!
+        XCTAssertFalse(config.allowsRemote(phishingURL), "fałszywy adres logowania")
+        var newDomain = config
+        newDomain.services[0].domains.append("zly.pl")
+        XCTAssertFalse(config.allowsRemote(newDomain), "nowa domena")
+        var newLogin = config
+        newLogin.loginDomains.append("logowanie-instagram.com")
+        XCTAssertFalse(config.allowsRemote(newLogin), "nowa domena logowania")
+        var http = config
+        http.services[0].url = URL(string: "http://www.instagram.com/")!
+        XCTAssertFalse(config.allowsRemote(http), "bez szyfrowania")
+        var newService = config
+        newService.services.append(Service(id: "x", name: "X", url: URL(string: "https://x.com/")!, mode: .mobile,
+                                           domains: ["x.com"], features: []))
+        XCTAssertFalse(config.allowsRemote(newService), "nowy serwis tylko z aktualizacją aplikacji")
+    }
+
+    func testRedirectNeverLeavesSite() {
+        var ig = service("instagram")
+        ig.redirects = [Redirect(from: "^/login", to: "https://instagram.com.zly.pl/login"),
+                        Redirect(from: "^/a$", to: "//zly.pl/a")]
+        XCTAssertNil(ig.redirect(URL(string: "https://www.instagram.com/login")!, defaults))
+        XCTAssertNil(ig.redirect(URL(string: "https://www.instagram.com/a")!, defaults))
+    }
+
+    func testCSSSafety() throws {
+        let dir = Self.root.appendingPathComponent("css")
+        for name in try FileManager.default.contentsOfDirectory(atPath: dir.path) {
+            let css = try String(contentsOf: dir.appendingPathComponent(name), encoding: .utf8)
+            XCTAssertTrue(Config.isSafeCSS(css), "\(name) musi przejść kontrolę bezpieczeństwa")
+        }
+        for bad in ["a{background:url(https://zly.pl/x)}", "@import 'https://zly.pl/x.css';",
+                    "input[value^=a]{background-image:URL(//zly.pl/a)}", "a{background:\\75 rl(x)}",
+                    "@font-face{src:local(x)}", "a{content:image-set('x' 1x)}"] {
+            XCTAssertFalse(Config.isSafeCSS(bad), bad)
+        }
+    }
 }

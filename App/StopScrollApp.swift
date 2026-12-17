@@ -56,7 +56,8 @@ struct HomeView: View {
                 switch route {
                 case .service(let id):
                     if let service = store.config.services.first(where: { $0.id == id }) {
-                        ServiceView(service: service)
+                        // Bez .id SwiftUI użyłby tego samego ekranu (i przeglądarki z Instagramem) dla YouTube.
+                        ServiceView(service: service).id(id)
                     }
                 case .settings:
                     SettingsView()

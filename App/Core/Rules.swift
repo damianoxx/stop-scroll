@@ -9,6 +9,23 @@ struct Config: Codable {
     /// Wszystkie pliki CSS do pobrania. Tylko "css/nazwa.css", żeby zdalny plik nie wskazał innego miejsca.
     var cssPaths: [String] { services.flatMap { $0.features.compactMap(\.css) }.filter(Config.isSafePath) }
 
+    /// Zdalny services.json (z repo) może zmieniać tylko reguły w obrębie domen wbudowanych w aplikację.
+    /// Nie może dodać nowej domeny ani zmienić adresu serwisu na obcy (np. fałszywą stronę logowania).
+    func allowsRemote(_ remote: Config) -> Bool {
+        let trusted = services.flatMap(\.domains) + loginDomains
+        func ok(_ host: String?) -> Bool { host.map { Config.matches($0, trusted) } ?? false }
+        return remote.loginDomains.allSatisfy { ok($0) } && remote.services.allSatisfy { s in
+            s.url.scheme == "https" && ok(s.url.host) && s.domains.allSatisfy { ok($0) }
+        }
+    }
+
+    /// CSS z repo może tylko ukrywać i pisać tekst. Bez url(), @import itp. — CSS umie wysyłać zapytania
+    /// do obcych serwerów (a nawet zdradzać wpisany tekst), gdyby ktoś podmienił pliki w repo.
+    static func isSafeCSS(_ css: String) -> Bool {
+        let lower = css.lowercased()
+        return !["url(", "@import", "image(", "image-set(", "src(", "@font-face", "expression(", "\\"].contains { lower.contains($0) }
+    }
+
     static func isSafePath(_ path: String) -> Bool {
         path.range(of: #"^css/[A-Za-z0-9_-]+\.css$"#, options: .regularExpression) != nil
     }
@@ -63,7 +80,9 @@ struct Service: Codable, Identifiable {
             guard let re = try? NSRegularExpression(pattern: rule.from),
                   let m = re.firstMatch(in: target, range: range) else { continue }
             let to = re.replacementString(for: m, in: target, offset: 0, template: rule.to)
-            return to == target ? nil : URL(string: to, relativeTo: url)?.absoluteURL
+            guard to != target, let dest = URL(string: to, relativeTo: url)?.absoluteURL,
+                  dest.host == url.host, dest.scheme == url.scheme else { return nil } // tylko ścieżka, nigdy inna strona
+            return dest
         }
         return nil
     }

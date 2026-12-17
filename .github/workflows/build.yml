@@ -4,6 +4,10 @@ on:
   push:
   workflow_dispatch:
 
+# Najmniejsze uprawnienia: build tylko czyta repo, niczego nie zapisuje ani nie publikuje.
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: macos-15-intel  # na macOS ARM bywa długa kolejka
