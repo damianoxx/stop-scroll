@@ -59,6 +59,14 @@
           ]
         },
         {
+          "id": "ads",
+          "name": "Reklamy w feedzie",
+          "css": "css/instagram-ads.css",
+          "hide": [
+            { "paths": "^/(\\?.*)?$", "itemsWithText": ["Sponsored", "Sponsorowane", "Reklama"] }
+          ]
+        },
+        {
           "id": "singlePost",
           "name": "Przewijanie pod otwartym postem lub filmem",
           "css": "css/instagram-single-post.css",
@@ -91,6 +99,11 @@
           "redirects": [
             { "from": "^/(\\?.*)?$", "to": "/feed/subscriptions" }
           ]
+        },
+        {
+          "id": "ads",
+          "name": "Reklamy na stronach",
+          "css": "css/youtube-ads.css"
         }
       ]
     },

@@ -1,0 +1,13 @@
+/* Reklamy na stronach m.youtube.com (feed, wyniki, pod filmem). Reklam w samym filmie to nie usuwa. */
+ad-slot-renderer,
+ytm-rich-item-renderer:has(ad-slot-renderer),
+ytm-promoted-sparkles-web-renderer,
+ytm-promoted-video-renderer,
+ytm-companion-ad-renderer,
+ytm-companion-slot,
+ytm-in-feed-ad-layout-renderer,
+ytm-display-ad-renderer,
+ytm-brand-video-singleton-renderer,
+ytm-brand-video-shelf-renderer,
+ytm-statement-banner-renderer,
+ytm-mealbar-promo-renderer { display: none !important; }

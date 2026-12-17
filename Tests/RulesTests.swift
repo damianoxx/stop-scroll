@@ -136,6 +136,9 @@ final class RulesTests: XCTestCase {
         XCTAssertTrue(hides("singlePost", "/reel/Ab_1/"))
         XCTAssertFalse(hides("singlePost", "/direct/t/123/"))
         XCTAssertFalse(hides("singlePost", "/"))
+        XCTAssertTrue(hides("ads", "/?variant=following"))
+        XCTAssertTrue(hides("ads", "/"))
+        XCTAssertFalse(hides("ads", "/p/Ab_1/"), "otwarty post nie jest feedem")
         XCTAssertTrue(hides("suggestedAccounts", "/?variant=following"))
         XCTAssertFalse(hides("suggestedAccounts", "/explore/search/"))
     }

@@ -27,12 +27,27 @@
     return now - when > days * DAY; // brak daty (NaN) = nie ukrywaj
   };
 
+  // Elementy z dokładnie takim napisem. Łapie też napis pocięty na kawałki
+  // (<span>Spon</span><span>sorowane</span>), sprawdzając krótki tekst 2 poziomy wyżej.
   const textNodes = (root, texts) => {
     const wanted = texts.map((t) => t.toLowerCase());
-    const found = [];
+    const found = new Set();
     const walk = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    for (let t; (t = walk.nextNode()); ) if (wanted.includes(t.data.trim().toLowerCase())) found.push(t.parentElement);
-    return found;
+    for (let t; (t = walk.nextNode()); ) {
+      if (wanted.includes(t.data.trim().toLowerCase())) {
+        found.add(t.parentElement);
+        continue;
+      }
+      for (let e = t.parentElement, i = 0; e && e !== root && i < 3; e = e.parentElement, i++) {
+        const s = e.textContent.trim().toLowerCase();
+        if (s.length > 40) break;
+        if (wanted.includes(s)) {
+          found.add(e);
+          break;
+        }
+      }
+    }
+    return [...found];
   };
 
   // path = ścieżka + zapytanie, np. "/?variant=following". Zwraca liczbę ukrytych elementów (do testu).

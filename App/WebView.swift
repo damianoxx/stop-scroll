@@ -6,6 +6,8 @@ struct WebView: UIViewRepresentable {
     let config: Config
     let script: String
     @Binding var external: URL?
+    @Binding var topColor: UIColor
+    let onExit: () -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -26,6 +28,14 @@ struct WebView: UIViewRepresentable {
         web.navigationDelegate = context.coordinator
         web.uiDelegate = context.coordinator
         context.coordinator.watchURL(of: web)
+        context.coordinator.watchColor(of: web)
+
+        // Przeciągnięcie od lewej krawędzi, gdy strona nie ma już dokąd się cofnąć = powrót do Stop Scroll.
+        let edge = UIScreenEdgePanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.edgePan(_:)))
+        edge.edges = .left
+        edge.delegate = context.coordinator
+        web.addGestureRecognizer(edge)
+
         web.load(URLRequest(url: service.url))
         return web
     }
@@ -35,9 +45,11 @@ struct WebView: UIViewRepresentable {
     }
 
     @MainActor
-    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
+    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, UIGestureRecognizerDelegate {
         var parent: WebView
         private var urlWatch: NSKeyValueObservation?
+        private var colorWatch: NSKeyValueObservation?
+        private var edgeStartedWithBack = false
 
         init(_ parent: WebView) { self.parent = parent }
 
@@ -49,6 +61,34 @@ struct WebView: UIViewRepresentable {
                     web.load(URLRequest(url: to))
                 }
             }
+        }
+
+        // Kolor tła strony (jasny lub ciemny) wypełnia pas pod zegarem.
+        func watchColor(of web: WKWebView) {
+            colorWatch = web.observe(\.underPageBackgroundColor, options: [.initial, .new]) { [weak self] web, _ in
+                MainActor.assumeIsolated {
+                    guard let self, let color = web.underPageBackgroundColor else { return }
+                    self.parent.topColor = color
+                }
+            }
+        }
+
+        @objc func edgePan(_ gesture: UIScreenEdgePanGestureRecognizer) {
+            guard let web = gesture.view as? WKWebView else { return }
+            switch gesture.state {
+            case .began:
+                // Sprawdzone na starcie gestu: cofnięcie strony tym samym gestem nie może wyjść z serwisu.
+                edgeStartedWithBack = web.canGoBack
+            case .ended:
+                if !edgeStartedWithBack && gesture.translation(in: web).x > 80 { parent.onExit() }
+            default:
+                break
+            }
+        }
+
+        // Nasz gest działa razem z cofaniem strony wbudowanym w WKWebView.
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+            true
         }
 
         func webView(_ web: WKWebView, decidePolicyFor action: WKNavigationAction,

@@ -10,6 +10,7 @@
       { paths: '^/(\\?.*)?$', olderThanDays: 2 },
       { paths: '^/\\?variant=following', olderThanDays: 2, cut: true },
       { paths: '^/(\\?.*)?$', itemsWithText: ['Proponowane dla Ciebie'] },
+      { paths: '^/(\\?.*)?$', itemsWithText: ['Sponsored', 'Sponsorowane'] },
       { paths: '^/(\\?.*)?$', blocksWithText: ['Propozycje dla Ciebie', 'Suggested for you'] },
       { paths: '^/(p|reel|reels)/[\\w-]+', keepFirst: true },
     ],
@@ -26,6 +27,9 @@
         <div id="sugg"><div><span> Propozycje dla Ciebie </span></div><button>Obserwuj</button></div>
         <article id="a2"><time datetime="2026-12-15T13:00:00Z"></time>prawie 2 dni</article>
         <article id="ad"><span>Proponowane dla Ciebie</span><time datetime="2026-12-17T10:00:00Z"></time></article>
+        <article id="spons1"><header><span>Sponsorowane</span></header><time datetime="2026-12-17T09:00:00Z"></time></article>
+        <article id="spons2"><header><a href="#"><span>Spon</span><span>sor</span><span>ed</span></a></header><time datetime="2026-12-17T08:00:00Z"></time></article>
+        <article id="caption"><p>Dzięki, to nie jest sponsorowane!</p><time datetime="2026-12-17T07:00:00Z"></time></article>
         <article id="a3"><time datetime="2026-12-14T12:00:00Z"></time>3 dni</article>
         <article id="a4"><time datetime="2026-12-16T00:00:00Z"></time>nowy, ale za starym</article>
         <article id="nodate">bez daty</article>
@@ -56,12 +60,12 @@
   try {
     let d = doc(FEED);
     apply('/?variant=following', d, NOW);
-    check('feed obserwowanych', d, ['sugg', 'ad', 'a3', 'a4', 'nodate', 'loader'], ['a1', 'a2', 'stories', 'nav']);
+    check('feed obserwowanych', d, ['sugg', 'ad', 'spons1', 'spons2', 'a3', 'a4', 'nodate', 'loader'], ['a1', 'a2', 'caption', 'stories', 'nav']);
     if (!d.documentElement.hasAttribute('data-stopscroll-cut')) fails.push('feed obserwowanych: brak data-stopscroll-cut');
     if (d.documentElement.getAttribute('data-stopscroll-path') !== '/?variant=following') fails.push('brak data-stopscroll-path');
 
     apply('/', d, NOW); // ten sam dokument: zwykły feed nie ucina, poprzednie ukrycia znikają
-    check('zwykły feed', d, ['sugg', 'ad', 'a3'], ['a1', 'a2', 'a4', 'nodate', 'loader', 'stories', 'nav']);
+    check('zwykły feed', d, ['sugg', 'ad', 'spons1', 'spons2', 'a3'], ['a1', 'a2', 'caption', 'a4', 'nodate', 'loader', 'stories', 'nav']);
     if (d.documentElement.hasAttribute('data-stopscroll-cut')) fails.push('zwykły feed: data-stopscroll-cut został');
 
     apply('/direct/inbox/', d, NOW);

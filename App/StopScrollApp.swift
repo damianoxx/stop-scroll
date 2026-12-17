@@ -95,12 +95,17 @@ struct ServiceView: View {
     @EnvironmentObject var store: Store
     let service: Service
     @State private var external: URL?
+    @State private var topColor: UIColor = .systemBackground
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        WebView(service: service, config: store.config, script: store.pageScript(for: service), external: $external)
+        // Bez paska aplikacji: wygląda jak zwykły Instagram. Powrót: przeciągnięcie od lewej krawędzi,
+        // gdy strona nie ma już dokąd się cofnąć. Pas pod zegarem ma kolor strony.
+        WebView(service: service, config: store.config, script: store.pageScript(for: service),
+                external: $external, topColor: $topColor, onExit: { dismiss() })
             .ignoresSafeArea(edges: .bottom)
-            .navigationTitle(service.name)
-            .navigationBarTitleDisplayMode(.inline)
+            .background(Color(uiColor: topColor).ignoresSafeArea())
+            .toolbar(.hidden, for: .navigationBar)
             .alert("Otworzyć poza aplikacją?",
                    isPresented: Binding(get: { external != nil }, set: { if !$0 { external = nil } }),
                    presenting: external) { url in

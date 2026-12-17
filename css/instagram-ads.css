@@ -1,0 +1,3 @@
+/* Reklamy w feedzie: posty z linkiem do informacji o reklamie (reszta: itemsWithText w services.json) */
+article:has(a[href*="/ads/about"]),
+article:has(a[href^="https://www.facebook.com/ads/"]) { display: none !important; }
