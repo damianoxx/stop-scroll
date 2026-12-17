@@ -127,7 +127,7 @@
       "id": "snapchat",
       "name": "Snapchat",
       "url": "https://www.snapchat.com/web",
-      "mode": "desktop",
+      "mode": "desktopBrowser",
       "domains": ["snapchat.com"],
       "stubServiceWorker": true,
       "redirects": [

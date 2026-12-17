@@ -47,7 +47,10 @@ struct Config: Codable {
 }
 
 struct Service: Codable, Identifiable {
-    enum Mode: String, Codable { case mobile, desktop }
+    /// mobile = strona na telefon; desktop = wersja komputerowa (szeroka, pomniejszona);
+    /// desktopBrowser = układ na szerokość telefonu, ale przeglądarka przedstawia się jak Safari na komputerze
+    /// (Snapchat Web wpuszcza tylko komputery, a pomniejszona wersja komputerowa jest za mała).
+    enum Mode: String, Codable { case mobile, desktop, desktopBrowser }
 
     var id: String
     var name: String
