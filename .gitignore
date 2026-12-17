@@ -8,3 +8,4 @@ build/
 Payload/
 .DS_Store
 App/Info.plist
+Tests/real-rules-test.html

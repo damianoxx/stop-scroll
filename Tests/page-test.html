@@ -7,7 +7,7 @@
   const STOPSCROLL_DATA = {
     test: true,
     css: '',
-    rules: [
+    rules: /*RULES*/[
       { paths: '^/(\\?.*)?$', olderThanDays: 2 },
       { paths: '^/\\?variant=following', olderThanDays: 2, cut: true },
       { paths: '^/(\\?.*)?$', itemsWithText: ['Proponowane dla Ciebie'] },
@@ -18,7 +18,7 @@
       { paths: '^/direct/', item: 'video', keepFirstSlide: true, slideHas: "a[href*='/reels/']" },
       { paths: '^/web', openAppWithText: ['Otwórz aplikację mobilną, aby wyświetlić'], openAppURL: 'snapchat://', openAppClosest: '.vwM69' },
       { paths: '^/web/zly', openAppWithText: ['Zły link'], openAppURL: 'https://zly.pl/', openAppClosest: '.vwM69' },
-    ],
+    ]/*END*/,
   };
 </script>
 <script src="../App/page.js"></script>

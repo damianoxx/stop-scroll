@@ -34,8 +34,8 @@ jobs:
           c = json.load(open("services.json", encoding="utf-8"))
           rules = [r for s in c["services"] for f in s["features"] for r in f.get("hide", [])]
           h = open("Tests/page-test.html", encoding="utf-8").read()
-          a = h.index("rules: ["); b = h.index("],", a) + 1
-          open("Tests/real-rules-test.html", "w", encoding="utf-8").write(h[:a] + "rules: " + json.dumps(rules) + h[b:])
+          a = h.index("/*RULES*/"); b = h.index("/*END*/") + len("/*END*/")
+          open("Tests/real-rules-test.html", "w", encoding="utf-8").write(h[:a] + json.dumps(rules) + h[b:])
           PY
           "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --disable-gpu \
             --allow-file-access-from-files --dump-dom "file://$PWD/Tests/real-rules-test.html" > real-rules.out
