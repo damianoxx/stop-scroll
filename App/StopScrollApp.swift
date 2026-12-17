@@ -20,7 +20,10 @@ enum Route: Hashable {
 
 struct HomeView: View {
     @EnvironmentObject var store: Store
+    @Environment(\.scenePhase) private var scenePhase
     @State private var path: [Route] = []
+    @State private var openedByURL = false
+    @State private var wasInBackground = false
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -56,8 +59,24 @@ struct HomeView: View {
         // stopscroll://instagram otwiera od razu Instagram (np. ze Skrótu przy ikonie Instagrama).
         // Gdy ten serwis jest już otwarty, zostaje tam, gdzie był.
         .onOpenURL { url in
+            openedByURL = true
             guard let id = url.host, store.config.services.contains(where: { $0.id == id }) else { return }
             if path.first != .service(id) { path = [.service(id)] }
+        }
+        // Otwarcie z ikony Stop Scroll (bez adresu stopscroll://) = ekran startowy, nie ostatni serwis.
+        // Adres przychodzi chwilę po wejściu na pierwszy plan, więc czekamy na niego pół sekundy.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background {
+                wasInBackground = true
+                openedByURL = false
+            } else if phase == .active && wasInBackground {
+                wasInBackground = false
+                Task {
+                    try? await Task.sleep(for: .milliseconds(500))
+                    if !openedByURL { path = [] }
+                    openedByURL = false
+                }
+            }
         }
     }
 }

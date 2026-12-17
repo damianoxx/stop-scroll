@@ -121,6 +121,9 @@
       "url": "https://www.snapchat.com/web",
       "mode": "desktop",
       "domains": ["snapchat.com"],
+      "redirects": [
+        { "from": "^/\\?(?:.*&)?original_referrer=", "to": "/web" }
+      ],
       "features": [
         {
           "id": "spotlight",

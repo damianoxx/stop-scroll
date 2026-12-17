@@ -37,6 +37,7 @@ struct Service: Codable, Identifiable {
     var url: URL
     var mode: Mode
     var domains: [String]
+    var redirects: [Redirect]?  // zawsze włączone (bez przełącznika), np. obejście strony głównej Snapchata
     var features: [Feature]
 
     func activeFeatures(_ defaults: UserDefaults = .standard) -> [Feature] {
@@ -57,13 +58,11 @@ struct Service: Codable, Identifiable {
               let parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
         let target = parts.percentEncodedPath + (parts.percentEncodedQuery.map { "?" + $0 } ?? "")
         let range = NSRange(target.startIndex..., in: target)
-        for feature in activeFeatures(defaults) {
-            for rule in feature.redirects ?? [] {
-                guard let re = try? NSRegularExpression(pattern: rule.from),
-                      let m = re.firstMatch(in: target, range: range) else { continue }
-                let to = re.replacementString(for: m, in: target, offset: 0, template: rule.to)
-                return to == target ? nil : URL(string: to, relativeTo: url)?.absoluteURL
-            }
+        for rule in (redirects ?? []) + activeFeatures(defaults).flatMap({ $0.redirects ?? [] }) {
+            guard let re = try? NSRegularExpression(pattern: rule.from),
+                  let m = re.firstMatch(in: target, range: range) else { continue }
+            let to = re.replacementString(for: m, in: target, offset: 0, template: rule.to)
+            return to == target ? nil : URL(string: to, relativeTo: url)?.absoluteURL
         }
         return nil
     }

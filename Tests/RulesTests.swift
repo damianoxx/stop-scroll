@@ -54,6 +54,12 @@ final class RulesTests: XCTestCase {
         XCTAssertNil(go("snapchat", "\(www)/web"))
         XCTAssertNil(go("snapchat", "\(www)/web/7f3a-conversation"))
         XCTAssertNil(go("snapchat", "\(www)/spotlightish"))
+        // Niezalogowany trafia na stronę główną bez logowania; powrót na /web w 10 s = Snapchat pokazuje logowanie.
+        XCTAssertEqual(go("snapchat", "\(www)/?original_referrer=none"), "\(www)/web")
+        XCTAssertEqual(go("snapchat", "\(www)/?x=1&original_referrer=none"), "\(www)/web")
+        XCTAssertNil(go("snapchat", "\(www)/"), "zwykła strona główna bez zmian")
+        for f in sc.features { defaults.set(false, forKey: Prefs.key(sc, f)) }
+        XCTAssertEqual(go("snapchat", "\(www)/?original_referrer=none"), "\(www)/web", "działa bez przełączników")
         for ok in ["https://accounts.snapchat.com/v2/welcome", "https://web.snapchat.com/", "https://session.snapchat.com/x"] {
             XCTAssertTrue(config.isAllowed(URL(string: ok)!, in: sc), ok)
         }
