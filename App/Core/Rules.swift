@@ -205,6 +205,12 @@ struct PageData: Encodable {
     var css: String
     var rules: [HideRule]
     var stubServiceWorker = false
+
+    /// Skrypt wstrzykiwany do strony: lokalny page.js + te dane jako JSON. To samo w aplikacji i w testach WebKit.
+    func script(engine: String) -> String {
+        let json = String(decoding: try! JSONEncoder().encode(self), as: UTF8.self)
+        return "(function () {\nconst STOPSCROLL_DATA = \(json);\n\(engine)\n})();"
+    }
 }
 
 struct Redirect: Codable {

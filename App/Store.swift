@@ -20,7 +20,17 @@ final class Store: ObservableObject {
         config = cached ?? Self.bundled
     }
 
+    private var lastRefresh = Date.distantPast
+
+    /// Po powrocie do aplikacji: pobierz reguły, jeśli ostatnio ponad 6 h temu (aplikacja potrafi
+    /// siedzieć w pamięci telefonu kilka dni, a poprawki reguł mają dotrzeć bez zamykania jej).
+    func refreshIfStale() async {
+        guard Date().timeIntervalSince(lastRefresh) > 6 * 3600 else { return }
+        await refresh()
+    }
+
     func refresh() async {
+        lastRefresh = Date()
         guard let data = await Self.fetch("services.json"),
               let fresh = try? JSONDecoder().decode(Config.self, from: data),
               Self.bundled.allowsRemote(fresh) else { return }
@@ -42,10 +52,8 @@ final class Store: ObservableObject {
 
     /// Skrypt strony: lokalny page.js + dane (CSS i reguły) włączonych funkcji jako JSON.
     func pageScript(for service: Service) -> String {
-        let data = PageData(css: css(for: service), rules: service.hideRules(),
-                            stubServiceWorker: service.stubServiceWorker ?? false)
-        let json = String(decoding: try! JSONEncoder().encode(data), as: UTF8.self)
-        return "(function () {\nconst STOPSCROLL_DATA = \(json);\n\(Self.engine)\n})();"
+        PageData(css: css(for: service), rules: service.hideRules(), stubServiceWorker: service.stubServiceWorker ?? false)
+            .script(engine: Self.engine)
     }
 
     /// CSS włączonych funkcji serwisu.

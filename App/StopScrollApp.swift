@@ -79,6 +79,7 @@ struct HomeView: View {
                 openedByURL = false
             } else if phase == .active && wasInBackground {
                 wasInBackground = false
+                Task { await store.refreshIfStale() }
                 Task {
                     try? await Task.sleep(for: .milliseconds(500))
                     if !openedByURL { path = [] }

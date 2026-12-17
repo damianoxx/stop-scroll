@@ -1,0 +1,23 @@
+name: canary (żywe strony)
+
+# Co tydzień: czy reguły dalej działają na prawdziwych stronach YouTube, Instagrama i Snapchata.
+# Nie blokuje buildu. Gdy się nie uda, GitHub wysyła e-mail właścicielowi repo.
+on:
+  schedule:
+    - cron: "0 6 * * 1" # poniedziałek 6:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Reguły na prawdziwych stronach
+        env:
+          STOPSCROLL_LIVE: "1"
+        run: swift test --filter LiveSiteTests
