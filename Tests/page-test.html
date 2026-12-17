@@ -112,6 +112,21 @@
     apply('/direct/t/123/', d, NOW);
     check('reel z wiadomości', d, ['moreReels'], ['thread', 'chatvid', 'w1', 's1', 'viewer', 'scroll']);
 
+    // Atrapa serviceWorker: Snapchat woła navigator.serviceWorker.addEventListener bez sprawdzenia.
+    const nav = {};
+    window.__stopscrollStubSW(nav);
+    try {
+      nav.serviceWorker.addEventListener('message', () => {});
+      nav.serviceWorker.removeEventListener('message', () => {});
+      if (nav.serviceWorker.controller !== null) fails.push('atrapa SW: controller');
+      if (!(nav.serviceWorker.ready instanceof Promise)) fails.push('atrapa SW: ready');
+    } catch (e) {
+      fails.push('atrapa SW: ' + e);
+    }
+    const real = { serviceWorker: 'prawdziwy' };
+    window.__stopscrollStubSW(real);
+    if (real.serviceWorker !== 'prawdziwy') fails.push('atrapa SW nadpisała prawdziwy serviceWorker');
+
     d = doc(EMPTY);
     apply('/', d, NOW);
     check('pusty feed', d, [], ['only']);

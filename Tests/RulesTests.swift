@@ -47,6 +47,8 @@ final class RulesTests: XCTestCase {
     func testSnapchat() {
         let sc = service("snapchat")
         XCTAssertEqual(sc.mode, .desktop, "Snapchat Web działa tylko w wersji komputerowej")
+        XCTAssertEqual(sc.stubServiceWorker, true, "bez atrapy serviceWorker Snapchat Web pada po zalogowaniu")
+        XCTAssertNil(service("instagram").stubServiceWorker, "Instagram i YouTube bez zmian")
         let www = "https://www.snapchat.com"
         XCTAssertEqual(go("snapchat", "\(www)/spotlight"), "\(www)/web")
         XCTAssertEqual(go("snapchat", "\(www)/spotlight/abc?x=1"), "\(www)/web")

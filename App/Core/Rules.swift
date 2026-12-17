@@ -38,6 +38,7 @@ struct Service: Codable, Identifiable {
     var mode: Mode
     var domains: [String]
     var redirects: [Redirect]?  // zawsze włączone (bez przełącznika), np. obejście strony głównej Snapchata
+    var stubServiceWorker: Bool? // atrapa navigator.serviceWorker (Snapchat Web bez niej pada)
     var features: [Feature]
 
     func activeFeatures(_ defaults: UserDefaults = .standard) -> [Feature] {
@@ -181,6 +182,7 @@ enum Pause {
 struct PageData: Encodable {
     var css: String
     var rules: [HideRule]
+    var stubServiceWorker = false
 }
 
 struct Redirect: Codable {

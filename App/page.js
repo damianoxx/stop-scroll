@@ -132,11 +132,35 @@
     });
   }
 
+  // Snapchat Web zakłada, że navigator.serviceWorker istnieje (jest w Safari, nie ma we wbudowanej przeglądarce
+  // aplikacji) i bez niego pada ("Coś poszło nie tak"). Atrapa nic nie robi: rejestracja się nie udaje,
+  // "ready" nigdy nie nadchodzi, nasłuchiwanie jest puste.
+  function stubServiceWorker(nav) {
+    if ('serviceWorker' in nav) return;
+    const stub = {
+      controller: null,
+      ready: new Promise(() => {}),
+      oncontrollerchange: null,
+      onmessage: null,
+      onmessageerror: null,
+      addEventListener() {},
+      removeEventListener() {},
+      dispatchEvent: () => false,
+      startMessages() {},
+      register: () => Promise.reject(new Error('Service workers are not available in this app')),
+      getRegistration: () => Promise.resolve(undefined),
+      getRegistrations: () => Promise.resolve([]),
+    };
+    Object.defineProperty(nav, 'serviceWorker', { value: stub, configurable: true });
+  }
+
   if (data.test) {
     window.__stopscrollApply = apply;
     window.__stopscrollAutoNext = isAutoNext;
+    window.__stopscrollStubSW = stubServiceWorker;
     return;
   }
+  if (data.stubServiceWorker) stubServiceWorker(navigator);
 
   let lastTouch = 0;
   for (const type of ['pointerdown', 'touchstart', 'keydown'])
