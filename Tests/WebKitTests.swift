@@ -171,6 +171,84 @@ final class WebKitTests: XCTestCase {
     }
 }
 
+/// Snapchat jak aplikacja: strona ze "Zgłoś stronę" (17.12.2026) razem z regułami CSS samego Snapchata
+/// (w tym jego układ poniżej 850 px), mierzona na ekranie iPhone'a 390 × 844.
+final class SnapchatLayoutTests: XCTestCase {
+    static let page = """
+    <!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
+    <style>
+      html, body { margin: 0; height: 100%; }
+      #root { position: relative; height: 100%; }
+      .Fpg8t { position: absolute; inset: 0; display: grid; grid-template-columns: 340px minmax(0, 1fr); overflow: hidden; }
+      .VqwkQ { overflow: visible; position: fixed; z-index: 104; width: 100%; height: 0; }
+      .BL7do { width: 100%; height: 100%; display: flex; flex-direction: column; z-index: 1; }
+      .Vbjsg { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; padding-inline-start: 10px; padding-block-end: 10px; z-index: 1; }
+      ._XMCw { box-sizing: border-box; display: grid; max-height: 100vh; grid-template-areas: "main" "secondary"; }
+      .ChLAv { grid-area: main; }
+      .S4e9r { border-block-start: 12px solid #fff; position: relative; z-index: 98; }
+      .Mn1n9 { grid-area: secondary; }
+      .ecBYF { box-sizing: border-box; width: 100%; height: 100%; position: absolute; }
+      .O4POs { display: flex; height: 74px; width: 340px; }
+      .BbZFb { display: flex; flex-direction: column; flex: 1; height: 54px; width: 0; }
+      .w15C2 { flex-shrink: 0; display: flex; }
+      .yC1EG { display: flex; height: 36px; }
+      @media screen and (max-width: 850px) {
+        .Fpg8t { grid-template-columns: 82px minmax(0, 1fr); }
+        .O4POs { position: relative; width: 100%; }
+        .BbZFb, .w15C2, .yC1EG { display: none; }
+        .Vbjsg { padding-inline-start: 0; }
+      }
+    </style>
+    <main id="root"><div class="Fpg8t">
+      <div class="VqwkQ"></div>
+      <div class="BL7do" id="list">
+        <div class="yC1EG" id="search">szukaj</div>
+        <div class="O4POs" id="item"><div class="lzKDW">A</div><div class="BbZFb" id="name">Kolega</div><div class="w15C2" id="time">1 min</div></div>
+      </div>
+      <div class="Vbjsg WJjwl" id="content"><div class="_XMCw" style="grid-template-rows: minmax(0, 1fr) minmax(0, 1fr)">
+        <div class="ChLAv" id="chat">czat</div>
+        <div class="S4e9r Mn1n9" id="snap"><div class="ecBYF">snap</div></div>
+      </div></div>
+    </div></main>
+    """
+
+    @MainActor
+    private func layout(_ path: String) async -> [String: [String: Any]] {
+        let web = Web.make(script: Repo.script("snapchat"), userAgent: Web.macUA)
+        web.loadHTMLString(Self.page, baseURL: URL(string: "https://www.snapchat.com" + path))
+        let js = """
+        JSON.stringify(Object.fromEntries(['list', 'content', 'name', 'time', 'search', 'chat', 'snap'].map(id => {
+          const e = document.getElementById(id), b = e.getBoundingClientRect();
+          return [id, { w: Math.round(b.width), h: Math.round(b.height), shown: getComputedStyle(e).display !== 'none' && b.width > 0 }];
+        }).concat([['page', { path: document.documentElement.getAttribute('data-stopscroll-path') || '' }]])))
+        """
+        _ = await Web.wait(web, js) { $0.contains("\"path\":\"/") }
+        try? await Task.sleep(nanoseconds: 800_000_000)
+        let text = ((try? await web.evaluateJavaScript(js)) as? String) ?? "{}"
+        return (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: [String: Any]] ?? [:]
+    }
+
+    @MainActor
+    func testChatListFullScreenWithNames() async {
+        let l = await layout("/web")
+        XCTAssertEqual(l["list"]?["w"] as? Int, 390, "lista czatów na całą szerokość: \(l)")
+        XCTAssertEqual(l["content"]?["shown"] as? Bool, false, "bez prawej części na liście")
+        for id in ["name", "time", "search"] {
+            XCTAssertEqual(l[id]?["shown"] as? Bool, true, "\(id) widoczne na liście: \(l)")
+        }
+    }
+
+    @MainActor
+    func testChatAndSnapFullScreen() async {
+        let l = await layout("/web/abc-123")
+        XCTAssertEqual(l["list"]?["shown"] as? Bool, false, "w czacie bez listy")
+        XCTAssertEqual(l["content"]?["w"] as? Int, 390, "czat na całą szerokość: \(l)")
+        XCTAssertEqual(l["chat"]?["shown"] as? Bool, true)
+        XCTAssertEqual(l["snap"]?["w"] as? Int, 390, "snap na cały ekran: \(l)")
+        XCTAssertEqual(l["snap"]?["h"] as? Int, 844, "snap na cały ekran: \(l)")
+    }
+}
+
 /// Żywe strony (sieć). Nie blokują buildu: uruchamia je co tydzień workflow canary (STOPSCROLL_LIVE=1).
 /// Sprawdzają, czy serwisy nie zmieniły stron tak, że reguły przestały działać.
 final class LiveSiteTests: XCTestCase {

@@ -323,7 +323,9 @@ struct ServiceView: View {
         ZStack {
             WebView(service: service, config: store.config, script: store.pageScript(for: service),
                     external: $external, topColor: $topColor, onExit: { dismiss() })
-                .ignoresSafeArea(edges: .bottom)
+                // Instagram i YouTube same omijają pasek Home; Snapchat (strona komputerowa) nie,
+                // więc tam przeglądarka kończy się nad paskiem, żeby pole wiadomości było widoczne.
+                .ignoresSafeArea(edges: service.mode == .desktopBrowser ? [] : .bottom)
                 .background(Color(uiColor: topColor).ignoresSafeArea())
             if let pause {
                 PauseView(kind: pause, serviceName: service.name, onDone: {

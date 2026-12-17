@@ -1,0 +1,37 @@
+/* Snapchat jak aplikacja na telefon. Klasy ze "Zgłoś stronę" (17.12.2026) i z CSS Snapchat Web.
+   Snapchat na wąskim ekranie zwija listę czatów do paska 82 px (.Fpg8t) i dzieli rozmowę ze snapem.
+   Tu: /web = sama lista czatów na cały ekran, /web/ID = sam czat na cały ekran, snap na cały ekran. */
+
+/* Lista czatów: imiona, godziny i wyszukiwarka z powrotem (Snapchat chowa je poniżej 850 px) */
+.BbZFb,
+.w15C2,
+.yC1EG { display: flex !important; }
+
+/* /web: tylko lista, bez prawej części (kamera / "wybierz czat") */
+html:is([data-stopscroll-path="/web"], [data-stopscroll-path="/web/"], [data-stopscroll-path^="/web?"]) .Fpg8t {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+html:is([data-stopscroll-path="/web"], [data-stopscroll-path="/web/"], [data-stopscroll-path^="/web?"]) .svUon {
+  grid-template-columns: 60px minmax(0, 1fr) !important;
+}
+html:is([data-stopscroll-path="/web"], [data-stopscroll-path="/web/"], [data-stopscroll-path^="/web?"]) :is(.Fpg8t, .svUon) > :is(.Vbjsg, .c1qK9) {
+  display: none !important;
+}
+
+/* /web/ID: tylko czat, bez listy; cofnięcie = gest od lewej krawędzi albo przycisk Snapchata */
+html[data-stopscroll-path^="/web/"]:not([data-stopscroll-path="/web/"]) :is(.Fpg8t, .svUon) {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+html[data-stopscroll-path^="/web/"]:not([data-stopscroll-path="/web/"]) :is(.Fpg8t, .svUon) > :not(.Vbjsg):not(.c1qK9):not(.VqwkQ) {
+  display: none !important;
+}
+html[data-stopscroll-path^="/web/"]:not([data-stopscroll-path="/web/"]) .k1IaM { padding-inline-start: 12px !important; }
+
+/* Otwarty snap: na cały ekran zamiast połowy rozmowy */
+.S4e9r:has(.ecBYF) {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 1000 !important;
+  border: 0 !important;
+}
+.S4e9r:has(.ecBYF) .P5ZpW { width: calc(100% - 24px) !important; max-width: 420px; }

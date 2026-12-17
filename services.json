@@ -146,6 +146,11 @@
           "id": "stories",
           "name": "Relacje",
           "css": "css/snapchat-stories.css"
+        },
+        {
+          "id": "phoneLayout",
+          "name": "Układ jak w aplikacji (lista, czat i snap na cały ekran)",
+          "css": "css/snapchat-phone-layout.css"
         }
       ]
     }
