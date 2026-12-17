@@ -1,0 +1,5 @@
+/* Spotlight: 2. przycisk w nagłówku (Aparat, Spotlight, Gry) i przycisk "View Spotlight Stories".
+   Snapchat zmienia nazwy klas przy aktualizacjach strony; wtedy poprawić tutaj (bez przebudowy). */
+.bkCIM > .uSkZ8:nth-child(2),
+[title="View Spotlight Stories"],
+button.qRNqg { display: none !important; }

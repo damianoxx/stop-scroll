@@ -44,6 +44,23 @@ final class RulesTests: XCTestCase {
         XCTAssertNil(go("instagram", "\(yt)/shorts/x-9"), "reguły działają tylko na domenach swojego serwisu")
     }
 
+    func testSnapchat() {
+        let sc = service("snapchat")
+        XCTAssertEqual(sc.mode, .desktop, "Snapchat Web działa tylko w wersji komputerowej")
+        let www = "https://www.snapchat.com"
+        XCTAssertEqual(go("snapchat", "\(www)/spotlight"), "\(www)/web")
+        XCTAssertEqual(go("snapchat", "\(www)/spotlight/abc?x=1"), "\(www)/web")
+        XCTAssertEqual(go("snapchat", "\(www)/discover"), "\(www)/web")
+        XCTAssertNil(go("snapchat", "\(www)/web"))
+        XCTAssertNil(go("snapchat", "\(www)/web/7f3a-conversation"))
+        XCTAssertNil(go("snapchat", "\(www)/spotlightish"))
+        for ok in ["https://accounts.snapchat.com/v2/welcome", "https://web.snapchat.com/", "https://session.snapchat.com/x"] {
+            XCTAssertTrue(config.isAllowed(URL(string: ok)!, in: sc), ok)
+        }
+        XCTAssertFalse(config.isAllowed(URL(string: "https://snapchat.com.zly.pl/")!, in: sc))
+        XCTAssertFalse(config.isAllowed(URL(string: "https://www.instagram.com/")!, in: sc))
+    }
+
     func testDomains() {
         let ig = service("instagram")
         func ok(_ s: String) -> Bool { config.isAllowed(URL(string: s)!, in: ig) }
@@ -85,7 +102,9 @@ final class RulesTests: XCTestCase {
                 let css = try XCTUnwrap(f.css, "\(s.id).\(f.id) bez CSS")
                 XCTAssertTrue(Config.isSafePath(css))
                 XCTAssertTrue(FileManager.default.fileExists(atPath: Self.root.appendingPathComponent(css).path), css)
-                XCTAssertFalse((f.redirects ?? []).isEmpty && (f.hide ?? []).isEmpty, "\(s.id).\(f.id) nic nie robi")
+                let cssText = try String(contentsOf: Self.root.appendingPathComponent(css), encoding: .utf8)
+                XCTAssertFalse((f.redirects ?? []).isEmpty && (f.hide ?? []).isEmpty && !cssText.contains("display: none"),
+                               "\(s.id).\(f.id) nic nie robi")
                 for r in f.redirects ?? [] { XCTAssertNoThrow(try NSRegularExpression(pattern: r.from)) }
                 for h in f.hide ?? [] {
                     XCTAssertNoThrow(try NSRegularExpression(pattern: h.paths))
