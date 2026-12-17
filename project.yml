@@ -23,7 +23,7 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Stop Scroll
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
-        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
         INFOPLIST_KEY_NSCameraUsageDescription: Aparat do zdjęć, postów i relacji.
         INFOPLIST_KEY_NSMicrophoneUsageDescription: Mikrofon do filmów i relacji.
         INFOPLIST_KEY_NSPhotoLibraryUsageDescription: Zdjęcia do wysyłania postów i relacji.
