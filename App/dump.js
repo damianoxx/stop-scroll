@@ -1,4 +1,4 @@
-// Stop Scroll: budowa strony do poprawiania reguł. Lokalny skrypt aplikacji.
+// Stop Scrolling: budowa strony do poprawiania reguł. Lokalny skrypt aplikacji.
 // BEZ treści: bez tekstów (tylko ich długość), zdjęć, opisów (aria-label/title tylko "jest"),
 // a w adresach linków nazwy kont i numery zamienione na *.
 function stopscrollDump(root, here) {
@@ -28,7 +28,7 @@ function stopscrollDump(root, here) {
     if (text) s += ` (tekst: ${text} zn.)`;
     return s;
   };
-  const out = [`Stop Scroll | ${mask(here)} | ${new Date().toISOString().slice(0, 16)}`];
+  const out = [`Stop Scrolling | ${mask(here)} | ${new Date().toISOString().slice(0, 16)}`];
   const MAX = 4000;
   const walk = (el, depth) => {
     if (out.length >= MAX || depth > 60) return;

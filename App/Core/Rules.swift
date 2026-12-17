@@ -118,14 +118,63 @@ enum Usage {
     }
 }
 
-/// Pauza przed otwarciem serwisu: 5 s i odpowiedź (dowolna) na "Why are you opening…?".
+/// Pauza przed otwarciem serwisu. Zwykła 5 s; pora snu (0:00–6:00) 30 s; tryb nauki 60 s.
+/// Zawsze trzeba też odpowiedzieć (dowolnie, min. 10 liter) na "Why are you opening…?".
 enum Pause {
-    static let key = "pauseBeforeOpening"
-    static let seconds = 5
-    static let minLetters = 10
-    static let awayToAskAgain: TimeInterval = 180 // powrót po 3 min przerwy = pauza znowu
+    enum Kind: Hashable {
+        case normal, night, study
+        var seconds: Int {
+            switch self {
+            case .normal: return 5
+            case .night: return 30
+            case .study: return 60
+            }
+        }
+    }
 
-    static func isValid(_ answer: String) -> Bool { answer.filter(\.isLetter).count >= minLetters }
+    static let key = "pauseBeforeOpening"      // zwykła pauza 5 s
+    static let nightKey = "nightPause"         // pora snu
+    static let studyUntilKey = "studyUntil"    // koniec trybu nauki (sekundy od 1970), 0 = wyłączony
+    static let minLetters = 10
+    static let studyOffLetters = 30
+    static let studyDuration: TimeInterval = 5 * 3600
+    static let nightHours = 0..<6
+    static let awayToAskAgain: TimeInterval = 180 // powrót po 3 min przerwy = pauza znowu (w trybie nauki zawsze)
+
+    /// Jaka pauza teraz; nil = bez pauzy.
+    static func current(at date: Date = Date(), _ defaults: UserDefaults = .standard) -> Kind? {
+        if isStudying(at: date, defaults) { return .study }
+        if Prefs.isOn(nightKey, defaults), nightHours.contains(Calendar.current.component(.hour, from: date)) { return .night }
+        return Prefs.isOn(key, defaults) ? .normal : nil
+    }
+
+    static func awayLimit(at date: Date = Date(), _ defaults: UserDefaults = .standard) -> TimeInterval {
+        isStudying(at: date, defaults) ? 0 : awayToAskAgain
+    }
+
+    static func studyUntil(_ defaults: UserDefaults = .standard) -> Date? {
+        let t = defaults.double(forKey: studyUntilKey)
+        return t > 0 ? Date(timeIntervalSince1970: t) : nil
+    }
+
+    static func isStudying(at date: Date = Date(), _ defaults: UserDefaults = .standard) -> Bool {
+        (studyUntil(defaults) ?? .distantPast) > date
+    }
+
+    static func startStudy(at date: Date = Date(), _ defaults: UserDefaults = .standard) {
+        defaults.set(date.addingTimeInterval(studyDuration).timeIntervalSince1970, forKey: studyUntilKey)
+    }
+
+    /// Wyłączenie trybu nauki przed czasem wymaga napisania min. 30 liter.
+    @discardableResult
+    static func stopStudy(reason: String, _ defaults: UserDefaults = .standard) -> Bool {
+        guard letters(reason) >= studyOffLetters else { return false }
+        defaults.removeObject(forKey: studyUntilKey)
+        return true
+    }
+
+    static func letters(_ text: String) -> Int { text.filter(\.isLetter).count }
+    static func isValid(_ answer: String) -> Bool { letters(answer) >= minLetters }
 }
 
 /// Dane dla App/page.js: CSS i reguły włączonych funkcji.

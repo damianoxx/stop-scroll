@@ -8,6 +8,7 @@ struct StopScrollApp: App {
         WindowGroup {
             HomeView()
                 .environmentObject(store)
+                .tint(.purple)
                 .task { await store.refresh() }
         }
     }
@@ -18,33 +19,39 @@ enum Route: Hashable {
     case settings
 }
 
+// MARK: - Ekran startowy
+
 struct HomeView: View {
     @EnvironmentObject var store: Store
     @Environment(\.scenePhase) private var scenePhase
     @State private var path: [Route] = []
     @State private var openedByURL = false
     @State private var wasInBackground = false
+    @State private var askStudyOff = false
+    @AppStorage(Pause.studyUntilKey) private var studyUntil: Double = 0
+    @AppStorage(Pause.nightKey) private var night = true
 
     var body: some View {
         NavigationStack(path: $path) {
-            List {
-                Section {
+            ScrollView {
+                VStack(spacing: 14) {
+                    TodayCard(services: store.config.services)
                     ForEach(store.config.services) { service in
-                        NavigationLink(value: Route.service(service.id)) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(service.name)
-                                Text("Dziś: " + Usage.label(Usage.today(service.id)))
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
+                        NavigationLink(value: Route.service(service.id)) { ServiceCard(service: service) }
+                            .buttonStyle(.plain)
                     }
+                    StudyCard(studyUntil: studyUntil, askOff: $askStudyOff)
+                    NightCard(isOn: $night)
+                    NavigationLink(value: Route.settings) {
+                        RowCard(icon: "gearshape.fill", title: "Ustawienia", subtitle: "Co ukrywać, linki, pauza, gesty")
+                    }
+                    .buttonStyle(.plain)
                 }
-                Section {
-                    NavigationLink("Ustawienia", value: Route.settings)
-                }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 28)
             }
-            .navigationTitle("Stop Scroll")
+            .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
+            .navigationTitle("Stop Scrolling")
             .navigationDestination(for: Route.self) { route in
                 switch route {
                 case .service(let id):
@@ -55,15 +62,15 @@ struct HomeView: View {
                     SettingsView()
                 }
             }
+            .sheet(isPresented: $askStudyOff) { StudyOffSheet() }
         }
-        // stopscroll://instagram otwiera od razu Instagram (np. ze Skrótu przy ikonie Instagrama).
-        // Gdy ten serwis jest już otwarty, zostaje tam, gdzie był.
+        // stopscroll://instagram otwiera od razu Instagram (np. ze Skrótu). Gdy jest już otwarty, zostaje tam, gdzie był.
         .onOpenURL { url in
             openedByURL = true
             guard let id = url.host, store.config.services.contains(where: { $0.id == id }) else { return }
             if path.first != .service(id) { path = [.service(id)] }
         }
-        // Otwarcie z ikony Stop Scroll (bez adresu stopscroll://) = ekran startowy, nie ostatni serwis.
+        // Otwarcie z ikony aplikacji (bez adresu stopscroll://) = ekran startowy, nie ostatni serwis.
         // Adres przychodzi chwilę po wejściu na pierwszy plan, więc czekamy na niego pół sekundy.
         .onChange(of: scenePhase) { _, phase in
             if phase == .background {
@@ -81,6 +88,175 @@ struct HomeView: View {
     }
 }
 
+private extension View {
+    func card() -> some View {
+        padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(uiColor: .secondarySystemGroupedBackground),
+                        in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+}
+
+private let purpleGradient = LinearGradient(colors: [Color(red: 0.77, green: 0.63, blue: 1.0),
+                                                     Color(red: 0.55, green: 0.36, blue: 0.96),
+                                                     Color(red: 0.35, green: 0.11, blue: 0.53)],
+                                            startPoint: .topLeading, endPoint: .bottomTrailing)
+
+struct IconBadge: View {
+    let icon: String
+    var body: some View {
+        Image(systemName: icon)
+            .font(.system(size: 18, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: 42, height: 42)
+            .background(purpleGradient, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+}
+
+struct RowCard: View {
+    let icon: String
+    let title: String
+    let subtitle: String
+    var body: some View {
+        HStack(spacing: 14) {
+            IconBadge(icon: icon)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.headline)
+                Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+        }
+        .card()
+    }
+}
+
+struct TodayCard: View {
+    let services: [Service]
+    var body: some View {
+        // Co 30 s odśwież liczby (licznik czasu zapisuje się co 30 s).
+        TimelineView(.periodic(from: .now, by: 30)) { _ in
+            let total = services.reduce(0) { $0 + Usage.today($1.id) }
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Dziś w serwisach").font(.subheadline.weight(.medium)).foregroundStyle(.white.opacity(0.85))
+                Text(total < 60 ? "0 min" : Usage.label(total)).font(.system(size: 38, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+                Text("Bez limitu, tylko licznik.").font(.footnote).foregroundStyle(.white.opacity(0.75))
+            }
+            .padding(20)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(purpleGradient, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        }
+    }
+}
+
+struct ServiceCard: View {
+    let service: Service
+    private var icon: String {
+        switch service.id {
+        case "instagram": return "camera.fill"
+        case "youtube": return "play.rectangle.fill"
+        case "snapchat": return "bubble.left.and.bubble.right.fill"
+        default: return "globe"
+        }
+    }
+    var body: some View {
+        RowCard(icon: icon, title: service.name, subtitle: "Dziś: " + Usage.label(Usage.today(service.id)))
+    }
+}
+
+struct StudyCard: View {
+    let studyUntil: Double
+    @Binding var askOff: Bool
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 30)) { context in
+            let end = Date(timeIntervalSince1970: studyUntil)
+            let active = end > context.date
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 14) {
+                    IconBadge(icon: "book.fill")
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(active ? "Tryb nauki włączony" : "Tryb nauki").font(.headline)
+                        Text(active ? "Do \(end.formatted(date: .omitted, time: .shortened)) · zostało \(Usage.label(end.timeIntervalSince(context.date)))"
+                                    : "5 godzin: każdy serwis z pauzą \(Pause.Kind.study.seconds) s")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                if active {
+                    Button("Wyłącz przed czasem…") { askOff = true }
+                        .buttonStyle(.bordered)
+                } else {
+                    Button { Pause.startStudy() } label: {
+                        Text("Włącz na 5 h").frame(maxWidth: .infinity).padding(.vertical, 4)
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
+            }
+            .card()
+        }
+    }
+}
+
+struct NightCard: View {
+    @Binding var isOn: Bool
+    var body: some View {
+        HStack(spacing: 14) {
+            IconBadge(icon: "moon.stars.fill")
+            Toggle(isOn: $isOn) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Pora snu").font(.headline)
+                    Text("0:00–6:00: pauza \(Pause.Kind.night.seconds) s zamiast \(Pause.Kind.normal.seconds) s")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .card()
+    }
+}
+
+/// Wyłączenie trybu nauki przed czasem: trzeba napisać min. 30 liter.
+struct StudyOffSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var reason = ""
+
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("Napisz, dlaczego chcesz wyłączyć tryb nauki przed czasem.")
+                    .font(.headline)
+                TextEditor(text: $reason)
+                    .frame(minHeight: 150)
+                    .padding(8)
+                    .background(Color(uiColor: .secondarySystemGroupedBackground),
+                                in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                Text("\(Pause.letters(reason))/\(Pause.studyOffLetters) liter")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                Button {
+                    if Pause.stopStudy(reason: reason) { dismiss() }
+                } label: {
+                    Text("Wyłącz tryb nauki").frame(maxWidth: .infinity).padding(.vertical, 4)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(Pause.letters(reason) < Pause.studyOffLetters)
+                Spacer()
+            }
+            .padding()
+            .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
+            .navigationTitle("Wyłącz tryb nauki")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Anuluj") { dismiss() } }
+            }
+        }
+    }
+}
+
+// MARK: - Ustawienia
+
 struct SettingsView: View {
     @EnvironmentObject var store: Store
 
@@ -97,13 +273,14 @@ struct SettingsView: View {
             }
             Section {
                 SettingToggle(title: "Pytaj przed otwarciem linków", key: Prefs.askLinks)
-                SettingToggle(title: "Pauza przed otwarciem (\(Pause.seconds) s)", key: Pause.key)
+                SettingToggle(title: "Pauza przed otwarciem (\(Pause.Kind.normal.seconds) s)", key: Pause.key)
+                SettingToggle(title: "Pora snu 0:00–6:00 (pauza \(Pause.Kind.night.seconds) s)", key: Pause.nightKey)
             } header: {
                 Text("Ogólne")
             } footer: {
                 Text("""
                 Zmiany działają po ponownym otwarciu serwisu.
-                Gesty w serwisie: od lewej krawędzi = cofnij (na pierwszej stronie: powrót tutaj), \
+                Gesty w serwisie: od lewej krawędzi = cofnij (na pierwszej stronie: powrót do Stop Scrolling), \
                 pociągnij w dół = odśwież, przytrzymaj dwoma palcami = zgłoś stronę.
                 """)
             }
@@ -124,6 +301,8 @@ struct SettingToggle: View {
     var body: some View { Toggle(title, isOn: $isOn) }
 }
 
+// MARK: - Serwis
+
 struct ServiceView: View {
     @EnvironmentObject var store: Store
     let service: Service
@@ -131,7 +310,7 @@ struct ServiceView: View {
     @State private var topColor: UIColor = .systemBackground
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
-    @State private var paused = Prefs.isOn(Pause.key)
+    @State private var pause = Pause.current()
     @State private var activeSince: Date?
     @State private var leftAt: Date?
     private let tick = Timer.publish(every: 30, on: .main, in: .common).autoconnect()
@@ -144,29 +323,30 @@ struct ServiceView: View {
                     external: $external, topColor: $topColor, onExit: { dismiss() })
                 .ignoresSafeArea(edges: .bottom)
                 .background(Color(uiColor: topColor).ignoresSafeArea())
-            if paused {
-                PauseView(serviceName: service.name, onDone: {
-                    paused = false
+            if let pause {
+                PauseView(kind: pause, serviceName: service.name, onDone: {
+                    self.pause = nil
                     activeSince = Date()
                 }, onBack: { dismiss() })
+                .id(pause) // nowa pauza = nowe odliczanie
             }
         }
         .toolbar(.hidden, for: .navigationBar)
         // Licznik czasu: liczy tylko, gdy serwis jest na ekranie, aplikacja aktywna i nie ma pauzy.
-        .onAppear { if !paused { activeSince = Date() } }
+        .onAppear { if pause == nil { activeSince = Date() } }
         .onDisappear { countTime() }
         .onReceive(tick) { _ in
             countTime()
-            if !paused && scenePhase == .active { activeSince = Date() }
+            if pause == nil && scenePhase == .active { activeSince = Date() }
         }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .active:
-                if let leftAt, Date().timeIntervalSince(leftAt) >= Pause.awayToAskAgain, Prefs.isOn(Pause.key) {
-                    paused = true
+                if let leftAt, Date().timeIntervalSince(leftAt) >= Pause.awayLimit(), let kind = Pause.current() {
+                    pause = kind
                 }
                 leftAt = nil
-                if !paused { activeSince = Date() }
+                if pause == nil { activeSince = Date() }
             case .background:
                 countTime()
                 leftAt = Date()
@@ -191,29 +371,66 @@ struct ServiceView: View {
     }
 }
 
-/// Pauza przed otwarciem: 5 s i odpowiedź na pytanie (dowolna, min. 10 liter). Po angielsku.
+/// Pauza przed otwarciem (po angielsku): odliczanie i odpowiedź na pytanie (dowolna, min. 10 liter).
 struct PauseView: View {
+    let kind: Pause.Kind
     let serviceName: String
     let onDone: () -> Void
     let onBack: () -> Void
-    @State private var left = Pause.seconds
+    @State private var left: Int
     @State private var answer = ""
     @FocusState private var focused: Bool
 
+    init(kind: Pause.Kind, serviceName: String, onDone: @escaping () -> Void, onBack: @escaping () -> Void) {
+        self.kind = kind
+        self.serviceName = serviceName
+        self.onDone = onDone
+        self.onBack = onBack
+        _left = State(initialValue: kind.seconds)
+    }
+
+    private var icon: String {
+        switch kind {
+        case .normal: return "wind"
+        case .night: return "moon.stars.fill"
+        case .study: return "book.fill"
+        }
+    }
+
+    private var title: String {
+        switch kind {
+        case .normal: return "Take a breath"
+        case .night: return "It's late"
+        case .study: return "Study mode is on"
+        }
+    }
+
+    private var subtitle: String? {
+        switch kind {
+        case .normal: return nil
+        case .night: return "Maybe it's time to sleep?"
+        case .study: return "Focus first. Do you really need this now?"
+        }
+    }
+
     private var hint: String {
         if left > 0 { return "Wait \(left) s" }
-        let letters = answer.filter(\.isLetter).count
+        let letters = Pause.letters(answer)
         return letters < Pause.minLetters ? "At least \(Pause.minLetters) letters (\(letters)/\(Pause.minLetters))" : " "
     }
 
     var body: some View {
         VStack(spacing: 18) {
             Spacer()
-            Image(systemName: "wind")
+            Image(systemName: icon)
                 .font(.system(size: 44))
                 .foregroundStyle(.purple)
-            Text("Take a breath")
+            Text(title)
                 .font(.largeTitle.bold())
+                .multilineTextAlignment(.center)
+            if let subtitle {
+                Text(subtitle).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            }
             Text("Why are you opening \(serviceName)?")
                 .font(.title3)
                 .multilineTextAlignment(.center)
@@ -230,7 +447,6 @@ struct PauseView: View {
                     .padding(.vertical, 6)
             }
             .buttonStyle(.borderedProminent)
-            .tint(.purple)
             .disabled(left > 0 || !Pause.isValid(answer))
             Button("Not now", action: onBack)
                 .tint(.secondary)

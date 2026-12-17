@@ -31,7 +31,7 @@ struct WebView: UIViewRepresentable {
         context.coordinator.watchURL(of: web)
         context.coordinator.watchColor(of: web)
 
-        // Przeciągnięcie od lewej krawędzi, gdy strona nie ma już dokąd się cofnąć = powrót do Stop Scroll.
+        // Przeciągnięcie od lewej krawędzi, gdy strona nie ma już dokąd się cofnąć = powrót do Stop Scrolling.
         let edge = UIScreenEdgePanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.edgePan(_:)))
         edge.edges = .left
         edge.delegate = context.coordinator

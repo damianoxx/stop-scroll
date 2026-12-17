@@ -195,6 +195,39 @@ final class RulesTests: XCTestCase {
         XCTAssertEqual(Usage.label(75 * 60), "1 h 15 min")
     }
 
+    private func day(hour: Int) -> Date {
+        Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 18, hour: hour, minute: 30))!
+    }
+
+    func testPauseKinds() {
+        XCTAssertEqual(Pause.current(at: day(hour: 14), defaults), .normal)
+        XCTAssertEqual(Pause.current(at: day(hour: 0), defaults), .night, "po północy pora snu")
+        XCTAssertEqual(Pause.current(at: day(hour: 5), defaults), .night)
+        XCTAssertEqual(Pause.current(at: day(hour: 6), defaults), .normal, "pora snu do 6:00")
+        XCTAssertEqual(Pause.current(at: day(hour: 23), defaults), .normal)
+        XCTAssertEqual([Pause.Kind.normal.seconds, Pause.Kind.night.seconds, Pause.Kind.study.seconds], [5, 30, 60])
+        XCTAssertEqual(Pause.awayLimit(at: day(hour: 14), defaults), 180)
+        defaults.set(false, forKey: Pause.nightKey)
+        XCTAssertEqual(Pause.current(at: day(hour: 1), defaults), .normal)
+        defaults.set(false, forKey: Pause.key)
+        XCTAssertNil(Pause.current(at: day(hour: 14), defaults))
+    }
+
+    func testStudyMode() {
+        let start = day(hour: 22)
+        XCTAssertFalse(Pause.isStudying(at: start, defaults))
+        Pause.startStudy(at: start, defaults)
+        defaults.set(false, forKey: Pause.key) // działa nawet przy wyłączonej zwykłej pauzie
+        XCTAssertEqual(Pause.current(at: start.addingTimeInterval(3600), defaults), .study)
+        XCTAssertEqual(Pause.current(at: start.addingTimeInterval(3 * 3600), defaults), .study, "nauka ważniejsza niż pora snu")
+        XCTAssertEqual(Pause.awayLimit(at: start.addingTimeInterval(60), defaults), 0, "w trybie nauki pauza po każdym powrocie")
+        XCTAssertNotEqual(Pause.current(at: start.addingTimeInterval(5 * 3600 + 1), defaults), .study, "po 5 h wyłącza się sam")
+        XCTAssertFalse(Pause.stopStudy(reason: "nie chce mi się", defaults), "za mało liter")
+        XCTAssertTrue(Pause.isStudying(at: start.addingTimeInterval(60), defaults))
+        XCTAssertTrue(Pause.stopStudy(reason: "skończyłem naukę wcześniej, idę odpocząć teraz", defaults))
+        XCTAssertFalse(Pause.isStudying(at: start.addingTimeInterval(60), defaults))
+    }
+
     func testPauseAnswer() {
         XCTAssertFalse(Pause.isValid(""))
         XCTAssertFalse(Pause.isValid("aaaa 12345 !!!"), "cyfry i znaki się nie liczą")
