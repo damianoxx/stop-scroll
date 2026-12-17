@@ -1,0 +1,6 @@
+/* Shorts: zakładka i półki (jak w stop-scroll.user.js) */
+ytm-pivot-bar-item-renderer:has(.pivot-shorts),
+ytm-reel-shelf-renderer,
+ytm-rich-section-renderer:has(a[href^="/shorts/"]),
+grid-shelf-view-model:has(a[href^="/shorts/"]),
+ytm-video-with-context-renderer:has(a[href^="/shorts/"]) { display: none !important; }

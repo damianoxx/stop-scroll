@@ -1,0 +1,3 @@
+/* Siatka Explore pod wyszukiwarką; sama wyszukiwarka zostaje */
+a[href^="/explore/tags/"],
+a[href^="/explore/locations/"] { display: none !important; }

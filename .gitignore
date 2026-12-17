@@ -1,0 +1,9 @@
+Dokumentacja projektu.md
+PROMPT.md
+kod.txt
+*.ipa
+*.xcodeproj
+build/
+.build/
+Payload/
+.DS_Store

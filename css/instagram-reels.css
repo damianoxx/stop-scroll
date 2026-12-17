@@ -1,0 +1,3 @@
+/* Zakładka Reels i linki do listy Reels */
+a[href="/reels/"],
+a[href^="/reels/"] { display: none !important; }

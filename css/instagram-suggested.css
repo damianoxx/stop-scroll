@@ -1,0 +1,4 @@
+/* "Proponowane dla Ciebie" (konta i posty) w feedzie */
+article:has(a[href^="/explore/people/"]),
+div:has(> a[href^="/explore/people/"]),
+a[href^="/explore/people/"] { display: none !important; }

@@ -1,0 +1,70 @@
+{
+  "loginDomains": [
+    "accounts.google.com",
+    "accounts.youtube.com",
+    "consent.google.com",
+    "consent.youtube.com"
+  ],
+  "services": [
+    {
+      "id": "instagram",
+      "name": "Instagram",
+      "url": "https://www.instagram.com/",
+      "mode": "mobile",
+      "domains": ["instagram.com"],
+      "features": [
+        {
+          "id": "reels",
+          "name": "Reels",
+          "css": "css/instagram-reels.css",
+          "redirects": [
+            { "from": "^/reels/([\\w-]+)/?(\\?.*)?$", "to": "/p/$1/" },
+            { "from": "^/reels(/|$)", "to": "/" }
+          ]
+        },
+        {
+          "id": "explore",
+          "name": "Explore",
+          "css": "css/instagram-explore.css",
+          "redirects": [
+            { "from": "^/explore/?(\\?.*)?$", "to": "/explore/search/" }
+          ]
+        },
+        {
+          "id": "suggested",
+          "name": "Proponowane posty",
+          "css": "css/instagram-suggested.css",
+          "redirects": [
+            { "from": "^/$", "to": "/?variant=following" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "youtube",
+      "name": "YouTube",
+      "url": "https://m.youtube.com/feed/subscriptions",
+      "mode": "mobile",
+      "domains": ["youtube.com", "youtu.be"],
+      "features": [
+        {
+          "id": "shorts",
+          "name": "Shorts",
+          "css": "css/youtube-shorts.css",
+          "redirects": [
+            { "from": "^/shorts/([\\w-]+)", "to": "/watch?v=$1" },
+            { "from": "^/shorts/?(\\?.*)?$", "to": "/" }
+          ]
+        },
+        {
+          "id": "recommendations",
+          "name": "Rekomendacje na stronie głównej",
+          "css": "css/youtube-recommendations.css",
+          "redirects": [
+            { "from": "^/(\\?.*)?$", "to": "/feed/subscriptions" }
+          ]
+        }
+      ]
+    }
+  ]
+}

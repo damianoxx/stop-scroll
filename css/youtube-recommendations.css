@@ -1,0 +1,3 @@
+/* Strona główna z rekomendacjami: zakładka i feed */
+ytm-pivot-bar-item-renderer:has(.pivot-w2w),
+ytm-browse[page-subtype="home"] ytm-rich-grid-renderer { display: none !important; }

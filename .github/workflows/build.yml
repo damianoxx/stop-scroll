@@ -1,0 +1,31 @@
+name: build
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Test (przekierowania, domeny, przełączniki)
+        run: swift test
+
+      - name: Projekt Xcode
+        run: brew install xcodegen && xcodegen
+
+      - name: Build bez podpisu
+        run: xcodebuild -project StopScroll.xcodeproj -target StopScroll -configuration Release -sdk iphoneos CODE_SIGNING_ALLOWED=NO build
+
+      - name: Plik .ipa
+        run: |
+          mkdir Payload
+          cp -R build/Release-iphoneos/StopScroll.app Payload/
+          zip -qr StopScroll.ipa Payload
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: StopScroll-ipa
+          path: StopScroll.ipa
