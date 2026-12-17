@@ -71,7 +71,7 @@
           "name": "Przewijanie pod otwartym postem lub filmem",
           "css": "css/instagram-single-post.css",
           "hide": [
-            { "paths": "^/(p|reel|reels)/[\\w-]+", "keepFirst": true }
+            { "paths": "^/([\\w.]+/)?(p|reel|reels)/[\\w-]+", "keepFirst": true }
           ]
         }
       ]
@@ -98,6 +98,14 @@
           "css": "css/youtube-recommendations.css",
           "redirects": [
             { "from": "^/(\\?.*)?$", "to": "/feed/subscriptions" }
+          ]
+        },
+        {
+          "id": "upNext",
+          "name": "Następne filmy i autoodtwarzanie",
+          "css": "css/youtube-up-next.css",
+          "hide": [
+            { "paths": "^/watch\\?(?:.*&)?v=([\\w-]+)", "noAutoNext": true }
           ]
         },
         {

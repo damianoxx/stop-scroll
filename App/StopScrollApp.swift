@@ -27,7 +27,14 @@ struct HomeView: View {
             List {
                 Section {
                     ForEach(store.config.services) { service in
-                        NavigationLink(service.name, value: Route.service(service.id))
+                        NavigationLink(value: Route.service(service.id)) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(service.name)
+                                Text("Dziś: " + Usage.label(Usage.today(service.id)))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
                     }
                 }
                 Section {
@@ -71,8 +78,15 @@ struct SettingsView: View {
             }
             Section {
                 SettingToggle(title: "Pytaj przed otwarciem linków", key: Prefs.askLinks)
+                SettingToggle(title: "Pauza przed otwarciem (\(Pause.seconds) s)", key: Pause.key)
+            } header: {
+                Text("Ogólne")
             } footer: {
-                Text("Zmiany działają po ponownym otwarciu serwisu.")
+                Text("""
+                Zmiany działają po ponownym otwarciu serwisu.
+                Gesty w serwisie: od lewej krawędzi = cofnij (na pierwszej stronie: powrót tutaj), \
+                pociągnij w dół = odśwież, przytrzymaj dwoma palcami = zgłoś stronę.
+                """)
             }
         }
         .navigationTitle("Ustawienia")
@@ -97,22 +111,122 @@ struct ServiceView: View {
     @State private var external: URL?
     @State private var topColor: UIColor = .systemBackground
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var paused = Prefs.isOn(Pause.key)
+    @State private var activeSince: Date?
+    @State private var leftAt: Date?
+    private let tick = Timer.publish(every: 30, on: .main, in: .common).autoconnect()
 
     var body: some View {
         // Bez paska aplikacji: wygląda jak zwykły Instagram. Powrót: przeciągnięcie od lewej krawędzi,
         // gdy strona nie ma już dokąd się cofnąć. Pas pod zegarem ma kolor strony.
-        WebView(service: service, config: store.config, script: store.pageScript(for: service),
-                external: $external, topColor: $topColor, onExit: { dismiss() })
-            .ignoresSafeArea(edges: .bottom)
-            .background(Color(uiColor: topColor).ignoresSafeArea())
-            .toolbar(.hidden, for: .navigationBar)
-            .alert("Otworzyć poza aplikacją?",
-                   isPresented: Binding(get: { external != nil }, set: { if !$0 { external = nil } }),
-                   presenting: external) { url in
-                Button("Anuluj", role: .cancel) {}
-                Button("Otwórz w Safari") { UIApplication.shared.open(url) }
-            } message: { url in
-                Text(url.absoluteString)
+        ZStack {
+            WebView(service: service, config: store.config, script: store.pageScript(for: service),
+                    external: $external, topColor: $topColor, onExit: { dismiss() })
+                .ignoresSafeArea(edges: .bottom)
+                .background(Color(uiColor: topColor).ignoresSafeArea())
+            if paused {
+                PauseView(serviceName: service.name, onDone: {
+                    paused = false
+                    activeSince = Date()
+                }, onBack: { dismiss() })
             }
+        }
+        .toolbar(.hidden, for: .navigationBar)
+        // Licznik czasu: liczy tylko, gdy serwis jest na ekranie, aplikacja aktywna i nie ma pauzy.
+        .onAppear { if !paused { activeSince = Date() } }
+        .onDisappear { countTime() }
+        .onReceive(tick) { _ in
+            countTime()
+            if !paused && scenePhase == .active { activeSince = Date() }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            switch phase {
+            case .active:
+                if let leftAt, Date().timeIntervalSince(leftAt) >= Pause.awayToAskAgain, Prefs.isOn(Pause.key) {
+                    paused = true
+                }
+                leftAt = nil
+                if !paused { activeSince = Date() }
+            case .background:
+                countTime()
+                leftAt = Date()
+            default:
+                countTime()
+            }
+        }
+        .alert("Otworzyć poza aplikacją?",
+               isPresented: Binding(get: { external != nil }, set: { if !$0 { external = nil } }),
+               presenting: external) { url in
+            Button("Anuluj", role: .cancel) {}
+            Button("Otwórz w Safari") { UIApplication.shared.open(url) }
+        } message: { url in
+            Text(url.absoluteString)
+        }
+    }
+
+    private func countTime() {
+        guard let start = activeSince else { return }
+        Usage.add(Date().timeIntervalSince(start), to: service.id)
+        activeSince = nil
+    }
+}
+
+/// Pauza przed otwarciem: 5 s i odpowiedź na pytanie (dowolna, min. 10 liter). Po angielsku.
+struct PauseView: View {
+    let serviceName: String
+    let onDone: () -> Void
+    let onBack: () -> Void
+    @State private var left = Pause.seconds
+    @State private var answer = ""
+    @FocusState private var focused: Bool
+
+    private var hint: String {
+        if left > 0 { return "Wait \(left) s" }
+        let letters = answer.filter(\.isLetter).count
+        return letters < Pause.minLetters ? "At least \(Pause.minLetters) letters (\(letters)/\(Pause.minLetters))" : " "
+    }
+
+    var body: some View {
+        VStack(spacing: 18) {
+            Spacer()
+            Image(systemName: "wind")
+                .font(.system(size: 44))
+                .foregroundStyle(.purple)
+            Text("Take a breath")
+                .font(.largeTitle.bold())
+            Text("Why are you opening \(serviceName)?")
+                .font(.title3)
+                .multilineTextAlignment(.center)
+            TextField("Type your reason…", text: $answer, axis: .vertical)
+                .lineLimit(1...3)
+                .textFieldStyle(.roundedBorder)
+                .focused($focused)
+            Text(hint)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            Button(action: onDone) {
+                Text(left > 0 ? "\(left)" : "Continue")
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.purple)
+            .disabled(left > 0 || !Pause.isValid(answer))
+            Button("Not now", action: onBack)
+                .tint(.secondary)
+            Spacer()
+            Spacer()
+        }
+        .padding(32)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(uiColor: .systemBackground).ignoresSafeArea())
+        .onAppear { focused = true }
+        .task {
+            while left > 0 {
+                try? await Task.sleep(for: .seconds(1))
+                left -= 1
+            }
+        }
     }
 }

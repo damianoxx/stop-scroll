@@ -1,5 +1,6 @@
-/* Otwarty post lub film: bez siatki "Więcej postów" pod spodem (zapas, gdy keepFirst nie znajdzie <article>) */
-html[data-stopscroll-path^="/p/"] main a[href^="/p/"]:has(img),
-html[data-stopscroll-path^="/p/"] main a[href^="/reel/"]:has(img),
-html[data-stopscroll-path^="/reel/"] main a[href^="/p/"]:has(img),
-html[data-stopscroll-path^="/reel/"] main a[href^="/reel/"]:has(img) { display: none !important; }
+/* Otwarty post lub film (także /nazwa/p/ID/ i /nazwa/reel/ID/): bez siatki innych postów pod spodem.
+   Zapas, gdy keepFirst nie znajdzie <article>. data-stopscroll-path ustawia page.js. */
+html[data-stopscroll-path*="/p/"] main a[href*="/p/"]:has(img),
+html[data-stopscroll-path*="/p/"] main a[href*="/reel/"]:has(img),
+html[data-stopscroll-path*="/reel/"] main a[href*="/p/"]:has(img),
+html[data-stopscroll-path*="/reel/"] main a[href*="/reel/"]:has(img) { display: none !important; }

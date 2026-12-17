@@ -88,19 +88,44 @@
     return doc.querySelectorAll(`[${HIDDEN}]`).length;
   }
 
+  // Autoodtwarzanie następnego: strona sama przeszła z jednego filmu (paths, grupa 1 = id) na inny,
+  // a palec nie dotknął ekranu od 4 s. Wtedy wracamy do poprzedniego.
+  const TOUCH_MS = 4000;
+  function isAutoNext(prev, path, sinceTouch) {
+    if (sinceTouch < TOUCH_MS) return false;
+    return data.rules.some((rule) => {
+      if (!rule.noAutoNext) return false;
+      const re = new RegExp(rule.paths);
+      const a = re.exec(prev), b = re.exec(path);
+      return !!a && !!b && (a[1] ?? a[0]) !== (b[1] ?? b[0]);
+    });
+  }
+
   if (data.test) {
     window.__stopscrollApply = apply;
+    window.__stopscrollAutoNext = isAutoNext;
     return;
   }
+
+  let lastTouch = 0;
+  for (const type of ['pointerdown', 'touchstart', 'keydown'])
+    addEventListener(type, () => (lastTouch = Date.now()), { capture: true, passive: true });
 
   addSheet();
   setInterval(addSheet, 1000);
   let queued = false;
+  let prevPath = location.pathname + location.search;
   const run = () => {
     queued = false;
     addSheet();
     try {
-      apply(location.pathname + location.search, document, Date.now());
+      const path = location.pathname + location.search;
+      if (path !== prevPath && isAutoNext(prevPath, path, Date.now() - lastTouch)) {
+        history.back();
+        return;
+      }
+      prevPath = path;
+      apply(path, document, Date.now());
     } catch (e) {
       console.error('stop-scroll', e); // zła reguła z repo nie może zepsuć strony
     }

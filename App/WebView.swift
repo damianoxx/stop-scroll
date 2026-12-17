@@ -27,6 +27,7 @@ struct WebView: UIViewRepresentable {
         web.allowsBackForwardNavigationGestures = true
         web.navigationDelegate = context.coordinator
         web.uiDelegate = context.coordinator
+        context.coordinator.web = web
         context.coordinator.watchURL(of: web)
         context.coordinator.watchColor(of: web)
 
@@ -35,6 +36,18 @@ struct WebView: UIViewRepresentable {
         edge.edges = .left
         edge.delegate = context.coordinator
         web.addGestureRecognizer(edge)
+
+        // Pociągnięcie w dół na górze strony = odśwież.
+        let refresh = UIRefreshControl()
+        refresh.addTarget(context.coordinator, action: #selector(Coordinator.reload(_:)), for: .valueChanged)
+        web.scrollView.refreshControl = refresh
+
+        // Przytrzymanie dwoma palcami = "Zgłoś stronę" (budowa strony bez treści do schowka).
+        let report = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.report(_:)))
+        report.numberOfTouchesRequired = 2
+        report.minimumPressDuration = 1
+        report.delegate = context.coordinator
+        web.addGestureRecognizer(report)
 
         web.load(URLRequest(url: service.url))
         return web
@@ -84,6 +97,52 @@ struct WebView: UIViewRepresentable {
             default:
                 break
             }
+        }
+
+        weak var web: WKWebView?
+
+        @objc func reload(_ refresh: UIRefreshControl) {
+            guard let web else { return refresh.endRefreshing() }
+            web.reload()
+        }
+
+        private func stopRefreshing(_ web: WKWebView) { web.scrollView.refreshControl?.endRefreshing() }
+        func webView(_ web: WKWebView, didFinish navigation: WKNavigation!) { stopRefreshing(web) }
+        func webView(_ web: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { stopRefreshing(web) }
+        func webView(_ web: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+            stopRefreshing(web)
+        }
+
+        private static let dumpScript = try! String(contentsOf: Bundle.main.url(forResource: "dump", withExtension: "js")!, encoding: .utf8)
+
+        @objc func report(_ gesture: UILongPressGestureRecognizer) {
+            guard gesture.state == .began, let web = gesture.view as? WKWebView else { return }
+            let ask = UIAlertController(title: "Zgłoś stronę",
+                                        message: "Skopiować budowę tej strony do schowka? Bez tekstów, zdjęć i nazw kont. Wklej ją potem w czacie z Claude.",
+                                        preferredStyle: .alert)
+            ask.addAction(UIAlertAction(title: "Anuluj", style: .cancel))
+            let script = Self.dumpScript
+            ask.addAction(UIAlertAction(title: "Kopiuj", style: .default) { _ in
+                // Osobny świat JS: strona nie widzi ani nie podmieni tego skryptu.
+                web.evaluateJavaScript(script, in: nil, in: .defaultClient) { result in
+                    MainActor.assumeIsolated {
+                        let text = (try? result.get()) as? String ?? ""
+                        UIPasteboard.general.string = text
+                        let done = UIAlertController(title: text.isEmpty ? "Nie udało się" : "Skopiowano",
+                                                     message: text.isEmpty ? nil : "\(text.split(separator: "\n").count) linii w schowku.",
+                                                     preferredStyle: .alert)
+                        done.addAction(UIAlertAction(title: "OK", style: .default))
+                        Coordinator.present(done, from: web)
+                    }
+                }
+            })
+            Self.present(ask, from: web)
+        }
+
+        private static func present(_ alert: UIAlertController, from view: UIView) {
+            var top = view.window?.rootViewController
+            while let next = top?.presentedViewController { top = next }
+            top?.present(alert, animated: true)
         }
 
         // Nasz gest działa razem z cofaniem strony wbudowanym w WKWebView.

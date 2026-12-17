@@ -10,8 +10,11 @@ targets:
       - path: App
         excludes:
           - page.js
+          - dump.js
           - Info.plist
       - path: App/page.js
+        buildPhase: resources
+      - path: App/dump.js
         buildPhase: resources
       - path: services.json
         buildPhase: resources
@@ -27,8 +30,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.damianoxx.stopscroll
-        MARKETING_VERSION: "1.3"
-        CURRENT_PROJECT_VERSION: "4"
+        MARKETING_VERSION: "1.4"
+        CURRENT_PROJECT_VERSION: "5"
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon

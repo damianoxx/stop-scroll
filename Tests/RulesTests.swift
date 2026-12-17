@@ -108,7 +108,7 @@ final class RulesTests: XCTestCase {
                 for r in f.redirects ?? [] { XCTAssertNoThrow(try NSRegularExpression(pattern: r.from)) }
                 for h in f.hide ?? [] {
                     XCTAssertNoThrow(try NSRegularExpression(pattern: h.paths))
-                    XCTAssertTrue(h.olderThanDays != nil || h.keepFirst == true || h.itemsWithText != nil || h.blocksWithText != nil,
+                    XCTAssertTrue(h.olderThanDays != nil || h.keepFirst == true || h.itemsWithText != nil || h.blocksWithText != nil || h.noAutoNext == true,
                                   "\(s.id).\(f.id): reguła hide nic nie ukrywa")
                 }
             }
@@ -134,6 +134,10 @@ final class RulesTests: XCTestCase {
         XCTAssertFalse(hides("oldPosts", "/someone/"))
         XCTAssertTrue(hides("singlePost", "/p/Ab_1/"))
         XCTAssertTrue(hides("singlePost", "/reel/Ab_1/"))
+        XCTAssertTrue(hides("singlePost", "/some.one/reel/Ab_1/"), "film z profilu: tylko on, bez kolejnych")
+        XCTAssertTrue(hides("singlePost", "/some.one/p/Ab_1/"))
+        XCTAssertFalse(hides("singlePost", "/some.one/reels/"), "zakładka Reels na profilu zostaje")
+        XCTAssertNil(go("instagram", "https://www.instagram.com/some.one/reels/"), "zakładka Reels na profilu nie jest przekierowana")
         XCTAssertFalse(hides("singlePost", "/direct/t/123/"))
         XCTAssertFalse(hides("singlePost", "/"))
         XCTAssertTrue(hides("ads", "/?variant=following"))
@@ -153,5 +157,42 @@ final class RulesTests: XCTestCase {
         let json = String(decoding: try JSONEncoder().encode(PageData(css: "a{}", rules: ig.hideRules(defaults))), as: UTF8.self)
         XCTAssertFalse(json.contains("null"), "page.js dostaje tylko ustawione pola")
         XCTAssertTrue(json.contains("\"keepFirst\":true"))
+    }
+
+    func testYouTubeUpNextRuleCapturesVideoID() throws {
+        let f = service("youtube").features.first { $0.id == "upNext" }!
+        let rule = try XCTUnwrap(f.hide?.first { $0.noAutoNext == true })
+        let re = try NSRegularExpression(pattern: rule.paths)
+        func id(_ path: String) -> String? {
+            guard let m = re.firstMatch(in: path, range: NSRange(path.startIndex..., in: path)),
+                  let r = Range(m.range(at: 1), in: path) else { return nil }
+            return String(path[r])
+        }
+        XCTAssertEqual(id("/watch?v=abc_1"), "abc_1")
+        XCTAssertEqual(id("/watch?pp=x&v=abc-2&t=5"), "abc-2")
+        XCTAssertNil(id("/results?search_query=kot"))
+    }
+
+    func testUsageCounter() {
+        let day1 = Date(timeIntervalSince1970: 1_797_000_000)
+        let day2 = day1.addingTimeInterval(86_400)
+        Usage.add(90, to: "instagram", at: day1, defaults)
+        Usage.add(30, to: "instagram", at: day1, defaults)
+        Usage.add(-5, to: "instagram", at: day1, defaults)
+        XCTAssertEqual(Usage.today("instagram", at: day1, defaults), 120)
+        XCTAssertEqual(Usage.today("instagram", at: day2, defaults), 0, "nowy dzień liczy od zera")
+        XCTAssertEqual(Usage.today("youtube", at: day1, defaults), 0)
+        XCTAssertEqual(Usage.label(30), "mniej niż 1 min")
+        XCTAssertEqual(Usage.label(18 * 60 + 59), "18 min")
+        XCTAssertEqual(Usage.label(75 * 60), "1 h 15 min")
+    }
+
+    func testPauseAnswer() {
+        XCTAssertFalse(Pause.isValid(""))
+        XCTAssertFalse(Pause.isValid("aaaa 12345 !!!"), "cyfry i znaki się nie liczą")
+        XCTAssertFalse(Pause.isValid("odpisać"))
+        XCTAssertTrue(Pause.isValid("odpisać Ani"))
+        XCTAssertTrue(Pause.isValid("check messages"))
+        XCTAssertTrue(Prefs.isOn(Pause.key, defaults), "pauza domyślnie włączona")
     }
 }

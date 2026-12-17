@@ -12,11 +12,13 @@
       { paths: '^/(\\?.*)?$', itemsWithText: ['Proponowane dla Ciebie'] },
       { paths: '^/(\\?.*)?$', itemsWithText: ['Sponsored', 'Sponsorowane'] },
       { paths: '^/(\\?.*)?$', blocksWithText: ['Propozycje dla Ciebie', 'Suggested for you'] },
-      { paths: '^/(p|reel|reels)/[\\w-]+', keepFirst: true },
+      { paths: '^/([\\w.]+/)?(p|reel|reels)/[\\w-]+', keepFirst: true },
+      { paths: '^/watch\\?(?:.*&)?v=([\\w-]+)', noAutoNext: true },
     ],
   };
 </script>
 <script src="../App/page.js"></script>
+<script src="../App/dump.js"></script>
 <script>
   const NOW = Date.parse('2026-12-17T12:00:00Z');
   const FEED = `
@@ -76,6 +78,22 @@
     check('otwarty film', d, ['more'], ['post', 'wrap', 'nav']);
     apply('/p/abc_1/', d, NOW);
     check('otwarty post', d, ['more'], ['post', 'wrap', 'nav']);
+
+    apply('/some.one/reel/abc_1/', d, NOW);
+    check('film z profilu', d, ['more'], ['post', 'wrap', 'nav']);
+
+    const next = window.__stopscrollAutoNext;
+    if (!next('/watch?v=aaa', '/watch?v=bbb', 10000)) fails.push('autoodtwarzanie: nie wykryte');
+    if (next('/watch?v=aaa', '/watch?v=bbb', 1000)) fails.push('autoodtwarzanie: stuknięcie potraktowane jak automat');
+    if (next('/watch?v=aaa', '/watch?v=aaa&pp=x', 10000)) fails.push('autoodtwarzanie: ten sam film potraktowany jak następny');
+    if (next('/results?search_query=a', '/watch?v=bbb', 10000)) fails.push('autoodtwarzanie: wejście z wyników zablokowane');
+
+    const priv = doc(`<main>${'<article class="post"><a href="/olcia.werhun/?igsh=xyz">olcia.werhun</a><span aria-label="Zdjęcie olci">Tajna wiadomość</span><img src="https://cdn.example/x.jpg"><time datetime="2026-12-17T10:00:00Z"></time></article>'.repeat(3)}</main>`);
+    const dump = stopscrollDump(priv.body, 'https://www.instagram.com/olcia.werhun/');
+    for (const secret of ['olcia', 'werhun', 'Tajna', 'Zdjęcie', 'cdn.example', 'xyz', '2026-12-17T10'])
+      if (dump.includes(secret)) fails.push('zgłoszenie strony zawiera: ' + secret);
+    for (const need of ['[href=/*/?igsh=*]', '×3', 'article.post', '[aria-label]', '[src]', '[datetime]', '(tekst: 12 zn.)'])
+      if (!dump.includes(need)) fails.push('zgłoszenie strony bez: ' + need);
 
     d = doc(EMPTY);
     apply('/', d, NOW);

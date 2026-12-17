@@ -86,6 +86,45 @@ struct HideRule: Codable, Equatable {
     var keepFirst: Bool?           // zostaw pierwszy post, ukryj wszystko pod nim
     var itemsWithText: [String]?   // ukryj posty z takim napisem
     var blocksWithText: [String]?  // ukryj blok z takim napisem poza postami
+    var noAutoNext: Bool?          // cofnij, gdy strona sama przejdzie na inny film (grupa 1 w paths = id)
+}
+
+/// Czas spędzony w serwisie, liczony lokalnie na telefonie (bez limitu, tylko licznik).
+enum Usage {
+    private static let day: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
+
+    static func key(_ id: String, _ date: Date) -> String { "usage.\(day.string(from: date)).\(id)" }
+
+    static func add(_ seconds: TimeInterval, to id: String, at date: Date = Date(), _ defaults: UserDefaults = .standard) {
+        guard seconds > 0 else { return }
+        let k = key(id, date)
+        defaults.set(defaults.double(forKey: k) + seconds, forKey: k)
+    }
+
+    static func today(_ id: String, at date: Date = Date(), _ defaults: UserDefaults = .standard) -> TimeInterval {
+        defaults.double(forKey: key(id, date))
+    }
+
+    static func label(_ seconds: TimeInterval) -> String {
+        let min = Int(seconds) / 60
+        if min < 1 { return "mniej niż 1 min" }
+        return min < 60 ? "\(min) min" : "\(min / 60) h \(min % 60) min"
+    }
+}
+
+/// Pauza przed otwarciem serwisu: 5 s i odpowiedź (dowolna) na "Why are you opening…?".
+enum Pause {
+    static let key = "pauseBeforeOpening"
+    static let seconds = 5
+    static let minLetters = 10
+    static let awayToAskAgain: TimeInterval = 180 // powrót po 3 min przerwy = pauza znowu
+
+    static func isValid(_ answer: String) -> Bool { answer.filter(\.isLetter).count >= minLetters }
 }
 
 /// Dane dla App/page.js: CSS i reguły włączonych funkcji.
