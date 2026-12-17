@@ -2,6 +2,7 @@
 <!-- Test App/page.js na sztucznych stronach. Wynik w #result: PASS albo FAIL. -->
 <meta charset="utf-8">
 <pre id="result">RUNNING</pre>
+<pre id="perf"></pre>
 <script>
   const STOPSCROLL_DATA = {
     test: true,
@@ -15,6 +16,8 @@
       { paths: '^/([\\w.]+/)?(p|reel|reels)/[\\w-]+', keepFirst: true },
       { paths: '^/watch\\?(?:.*&)?v=([\\w-]+)', noAutoNext: true },
       { paths: '^/direct/', item: 'video', keepFirstSlide: true, slideHas: "a[href*='/reels/']" },
+      { paths: '^/web', openAppWithText: ['Otwórz aplikację mobilną, aby wyświetlić'], openAppURL: 'snapchat://', openAppClosest: '.vwM69' },
+      { paths: '^/web/zly', openAppWithText: ['Zły link'], openAppURL: 'https://zly.pl/', openAppClosest: '.vwM69' },
     ],
   };
 </script>
@@ -126,6 +129,39 @@
     const real = { serviceWorker: 'prawdziwy' };
     window.__stopscrollStubSW(real);
     if (real.serviceWorker !== 'prawdziwy') fails.push('atrapa SW nadpisała prawdziwy serviceWorker');
+
+    // Wydajność na dużym feedzie (400 postów, 8 reklam): powtórka na tej samej stronie musi być szybka,
+    // bo dzieje się przy każdym doczytaniu postów.
+    const big = doc(`<main><div id="list">${Array.from({ length: 400 }, (_, i) =>
+      `<article id="p${i}"><header><a href="/u${i}/">u${i}</a><span>${i % 50 === 0 ? 'Sponsorowane' : 'opis posta ' + i}</span></header>` +
+      `<div><p>komentarz ${i}</p><p>więcej tekstu ${i}</p></div><time datetime="2026-12-17T10:00:00Z"></time></article>`).join('')}</div>` +
+      `<div id="bigLoader">kółko</div></main>`);
+    let t0 = performance.now();
+    apply('/?variant=following', big, NOW);
+    const first = performance.now() - t0;
+    t0 = performance.now();
+    for (let k = 0; k < 5; k++) apply('/?variant=following', big, NOW);
+    const repeat = (performance.now() - t0) / 5;
+    const adsHidden = [...big.querySelectorAll('article[data-stopscroll-hidden]')].length;
+    if (adsHidden !== 8) fails.push(`duży feed: ukrytych reklam ${adsHidden}, a powinno być 8`);
+    if (repeat > 25) fails.push(`wydajność: powtórka na 400 postach ${repeat.toFixed(1)} ms (limit 25 ms)`);
+    document.getElementById('perf').textContent = `pierwsze: ${first.toFixed(1)} ms, powtórka: ${repeat.toFixed(1)} ms`;
+
+    // Snap tylko na telefon: stuknięcie otwiera aplikację; strona www jako adres jest odrzucana.
+    d = doc(`<main id="root"><div class="vwM69" id="mobileSnap"><div><span>Nowy Snap</span><div>Otwórz aplikację mobilną, aby wyświetlić</div></div></div>
+      <div class="vwM69 OXbMa" id="webSnap"><div><span>Nowy Snap</span><div>Kliknij, aby wyświetlić</div></div></div>
+      <div class="vwM69" id="badLink"><div>Zły link</div></div></main>`);
+    apply('/web/abc', d, NOW);
+    if (!d.getElementById('mobileSnap').hasAttribute('data-stopscroll-openapp')) fails.push('snap tylko na telefon: nieoznaczony');
+    if (d.getElementById('webSnap').hasAttribute('data-stopscroll-openapp')) fails.push('zwykły snap oznaczony do otwarcia w aplikacji');
+    window.__stopscrollOpened = '';
+    d.getElementById('mobileSnap').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    if (window.__stopscrollOpened !== 'snapchat://') fails.push('snap tylko na telefon: stuknięcie nie otwiera snapchat:// (' + window.__stopscrollOpened + ')');
+    apply('/web/zly', d, NOW);
+    if (d.getElementById('badLink').hasAttribute('data-stopscroll-openapp')) fails.push('openApp przyjął stronę www zamiast aplikacji');
+    const fakeNav = {};
+    window.__stopscrollDesktopPlatform(fakeNav);
+    if (fakeNav.platform !== 'MacIntel') fails.push('platforma komputera nie ustawiona');
 
     d = doc(EMPTY);
     apply('/', d, NOW);

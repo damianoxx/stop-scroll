@@ -116,7 +116,7 @@ final class RulesTests: XCTestCase {
                 for r in f.redirects ?? [] { XCTAssertNoThrow(try NSRegularExpression(pattern: r.from)) }
                 for h in f.hide ?? [] {
                     XCTAssertNoThrow(try NSRegularExpression(pattern: h.paths))
-                    XCTAssertTrue(h.olderThanDays != nil || h.keepFirst == true || h.itemsWithText != nil || h.blocksWithText != nil || h.noAutoNext == true || h.keepFirstSlide == true,
+                    XCTAssertTrue(h.olderThanDays != nil || h.keepFirst == true || h.itemsWithText != nil || h.blocksWithText != nil || h.noAutoNext == true || h.keepFirstSlide == true || h.openAppWithText != nil,
                                   "\(s.id).\(f.id): reguła hide nic nie ukrywa")
                 }
             }
@@ -284,5 +284,42 @@ final class RulesTests: XCTestCase {
                     "@font-face{src:local(x)}", "a{content:image-set('x' 1x)}"] {
             XCTAssertFalse(Config.isSafeCSS(bad), bad)
         }
+    }
+
+    // MARK: Statystyki
+
+    func testStatsLastDaysAndChange() {
+        let cal = Calendar.current
+        let end = cal.date(from: DateComponents(year: 2026, month: 12, day: 17, hour: 20))!
+        let twoDaysAgo = cal.date(byAdding: .day, value: -2, to: end)!
+        Usage.add(600, to: "instagram", at: end, defaults)
+        Usage.add(300, to: "youtube", at: end, defaults)
+        Usage.add(1200, to: "instagram", at: twoDaysAgo, defaults)
+        let days = Stats.lastDays(7, ending: end, services: ["instagram", "youtube"], defaults)
+        XCTAssertEqual(days.count, 7)
+        XCTAssertEqual(days.last?.total, 900, "dziś na końcu")
+        XCTAssertEqual(days[4].seconds["instagram"], 1200, "przedwczoraj")
+        XCTAssertEqual(days.first?.total, 0)
+        XCTAssertTrue(days.first!.date < days.last!.date)
+
+        XCTAssertEqual(Stats.change(now: 75, before: 100)!, -0.25, accuracy: 0.0001)
+        XCTAssertNil(Stats.change(now: 10, before: 0), "brak danych z poprzedniego tygodnia")
+        XCTAssertEqual(Stats.percentLabel(-0.25), "−25%")
+        XCTAssertEqual(Stats.percentLabel(0.104), "+10%")
+        XCTAssertEqual(Stats.percentLabel(0.001), "bez zmian")
+    }
+
+    func testPhoneTimeWeeks() {
+        let thursday = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 17, hour: 12))!
+        let monday = PhoneTime.weekStart(thursday)
+        XCTAssertEqual(PhoneTime.calendar.component(.weekday, from: monday), 2, "tydzień od poniedziałku")
+        XCTAssertEqual(PhoneTime.calendar.component(.day, from: monday), 14)
+        PhoneTime.set(dailyMinutes: 240, week: thursday, defaults)
+        XCTAssertEqual(PhoneTime.get(week: monday, defaults), 240, "ten sam tydzień, inny dzień")
+        let lastWeek = PhoneTime.calendar.date(byAdding: .day, value: -7, to: thursday)!
+        PhoneTime.set(dailyMinutes: 300, week: lastWeek, defaults)
+        let h = PhoneTime.history(4, ending: thursday, defaults)
+        XCTAssertEqual(h.map(\.minutes), [nil, nil, 300, 240])
+        XCTAssertEqual(Stats.change(now: 240, before: 300)!, -0.2, accuracy: 0.0001)
     }
 }

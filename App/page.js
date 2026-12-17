@@ -34,10 +34,14 @@
 
   // Jedno przejście po tekście strony dla wszystkich napisów naraz, z pominięciem już ukrytych części.
   // Łapie też napis pocięty na kawałki (<span>Spon</span><span>sorowane</span>): krótki tekst 2 poziomy wyżej.
-  const textMatches = (root, wanted) => {
+  // skip = selektor części, do których nie zaglądamy (np. posty, gdy szukamy bloków poza postami).
+  const textMatches = (root, wanted, skip) => {
     const found = new Map(); // element -> napis
     const walk = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
-      acceptNode: (n) => (n.nodeType === 1 && n.hasAttribute(HIDDEN) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+      acceptNode: (n) =>
+        n.nodeType === 1 && (n.hasAttribute(HIDDEN) || (skip && n.matches(skip)))
+          ? NodeFilter.FILTER_REJECT
+          : NodeFilter.FILTER_ACCEPT,
     });
     for (let n; (n = walk.nextNode()); ) {
       if (n.nodeType !== 3) continue;
@@ -60,20 +64,44 @@
   };
   const lower = (list) => new Set((list ?? []).map((t) => t.toLowerCase()));
 
+  // Snap, którego przeglądarka nie może pokazać ("Otwórz aplikację mobilną, aby wyświetlić"): stuknięcie
+  // otwiera oryginalną aplikację (np. snapchat://). Tylko sam adres aplikacji, nigdy strona internetowa.
+  const marked = new WeakSet();
+  const APP_URL = /^[a-z][a-z0-9+.-]*:\/\/$/;
+  function markOpenApp(root, rule) {
+    if (!APP_URL.test(rule.openAppURL || '') || /^https?:/i.test(rule.openAppURL)) return;
+    for (const [el] of textMatches(root, lower(rule.openAppWithText))) {
+      const target = (rule.openAppClosest && el.closest(rule.openAppClosest)) || el.parentElement || el;
+      if (marked.has(target)) continue;
+      marked.add(target);
+      target.setAttribute('data-stopscroll-openapp', '');
+      target.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (data.test) window.__stopscrollOpened = rule.openAppURL;
+        else location.href = rule.openAppURL; // aplikacja zapyta, czy otworzyć poza nią
+      }, true);
+    }
+  }
+
+  // Posty już sprawdzone pod kątem napisów danej reguły (każdy raz, gdy jest gotowy). Nowa strona = od nowa.
+  let checked = new Map(); // reguła -> WeakSet postów
+  const checkedFor = (rule) => checked.get(rule) ?? checked.set(rule, new WeakSet()).get(rule);
+
   // path = ścieżka + zapytanie, np. "/?variant=following".
   function apply(path, doc, now) {
     const html = doc.documentElement;
     if (html.getAttribute(PATH) !== path) {
       html.setAttribute(PATH, path); // CSS z repo może celować w konkretne strony
       doc.querySelectorAll(`[${HIDDEN}]`).forEach((el) => el.removeAttribute(HIDDEN)); // nowa strona: od nowa
+      checked = new Map();
     }
     let cut = false;
     const root = doc.querySelector('main') || doc.body; // wiadomości na Instagramie nie mają <main>
     const rules = data.rules.filter((r) => re(r.paths).test(path));
     if (root && rules.length) {
-      const allTexts = new Set(rules.flatMap((r) => [...lower(r.itemsWithText), ...lower(r.blocksWithText)]));
-      const matches = allTexts.size ? textMatches(root, allTexts) : new Map();
       for (const rule of rules) {
+        if (rule.openAppWithText) markOpenApp(root, rule);
         const item = rule.item || 'article';
         const items = [...root.querySelectorAll(item)];
         if (!items.length) continue; // strona jeszcze się nie załadowała
@@ -100,16 +128,17 @@
         }
         if (rule.itemsWithText) {
           const want = lower(rule.itemsWithText);
-          for (const [el, text] of matches) {
-            if (!want.has(text)) continue;
-            const it = el.closest(item);
-            if (it) hide(it);
+          const done = checkedFor(rule);
+          for (const it of items) {
+            if (it.hasAttribute(HIDDEN) || done.has(it)) continue;
+            if (textMatches(it, want).size) hide(it);
+            else if (it.querySelector('time, header, a[href]')) done.add(it); // gotowy i czysty: więcej nie sprawdzamy
           }
         }
         if (rule.blocksWithText) {
           const want = lower(rule.blocksWithText);
-          for (const [el, text] of matches) {
-            if (!want.has(text) || el === root || el.closest(item)) continue;
+          for (const [el] of textMatches(root, want, item)) {
+            if (el === root || el.closest(item)) continue;
             let block = el;
             while (block.parentElement !== root && !has(block.parentElement, item)) block = block.parentElement;
             hide(block);
@@ -154,17 +183,28 @@
     Object.defineProperty(nav, 'serviceWorker', { value: stub, configurable: true });
   }
 
+  // Snapchat Web: przeglądarka ma wyglądać jak komputer także od strony platformy (jak w wersji z widokiem
+  // komputerowym, gdzie snapy się otwierały). Układ strony zostaje telefoniczny.
+  function desktopPlatform(nav) {
+    Object.defineProperty(nav, 'platform', { get: () => 'MacIntel', configurable: true });
+  }
+
   if (data.test) {
     window.__stopscrollApply = apply;
     window.__stopscrollAutoNext = isAutoNext;
     window.__stopscrollStubSW = stubServiceWorker;
+    window.__stopscrollDesktopPlatform = desktopPlatform;
     return;
   }
   if (data.stubServiceWorker) stubServiceWorker(navigator);
+  if (data.desktopPlatform) desktopPlatform(navigator);
 
   let lastTouch = 0;
+  let lastScroll = 0;
   for (const type of ['pointerdown', 'touchstart', 'keydown'])
     addEventListener(type, () => (lastTouch = Date.now()), { capture: true, passive: true });
+  for (const type of ['scroll', 'touchmove'])
+    addEventListener(type, () => (lastScroll = Date.now()), { capture: true, passive: true });
 
   addSheet();
   setInterval(addSheet, 1000);
@@ -183,16 +223,23 @@
       console.error('stop-scroll', e); // zła reguła z repo nie może zepsuć strony
     }
   };
-  // Najwyżej co 250 ms, nie przy każdej klatce przewijania.
+  // Najwyżej co 250 ms i nigdy w trakcie przewijania: przeglądarka ma wtedy rysować, nie liczyć
+  // (inaczej przy szybkim przewijaniu robi się czarny ekran). Rusza 200 ms po zatrzymaniu palca.
   const GAP = 250;
+  const SCROLL_REST = 200;
   let timer = 0;
   let last = 0;
+  const tick = () => {
+    const sinceScroll = Date.now() - lastScroll;
+    if (sinceScroll < SCROLL_REST) {
+      timer = setTimeout(tick, SCROLL_REST - sinceScroll);
+      return;
+    }
+    timer = 0;
+    last = Date.now();
+    run();
+  };
   new MutationObserver(() => {
-    if (timer) return;
-    timer = setTimeout(() => {
-      timer = 0;
-      last = Date.now();
-      run();
-    }, Math.max(0, GAP - (Date.now() - last)));
+    if (!timer) timer = setTimeout(tick, Math.max(0, GAP - (Date.now() - last)));
   }).observe(document, { childList: true, subtree: true });
 })();

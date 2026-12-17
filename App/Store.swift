@@ -52,7 +52,8 @@ final class Store: ObservableObject {
 
     /// Skrypt strony: lokalny page.js + dane (CSS i reguły) włączonych funkcji jako JSON.
     func pageScript(for service: Service) -> String {
-        PageData(css: css(for: service), rules: service.hideRules(), stubServiceWorker: service.stubServiceWorker ?? false)
+        PageData(css: css(for: service), rules: service.hideRules(), stubServiceWorker: service.stubServiceWorker ?? false,
+                 desktopPlatform: service.mode == .desktopBrowser)
             .script(engine: Self.engine)
     }
 

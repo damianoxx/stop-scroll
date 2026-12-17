@@ -17,6 +17,7 @@ struct StopScrollApp: App {
 enum Route: Hashable {
     case service(String)
     case settings
+    case stats
 }
 
 // MARK: - Ekran startowy
@@ -35,7 +36,8 @@ struct HomeView: View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(spacing: 14) {
-                    TodayCard(services: store.config.services)
+                    NavigationLink(value: Route.stats) { TodayCard(services: store.config.services) }
+                        .buttonStyle(.plain)
                     ForEach(store.config.services) { service in
                         NavigationLink(value: Route.service(service.id)) { ServiceCard(service: service) }
                             .buttonStyle(.plain)
@@ -61,6 +63,8 @@ struct HomeView: View {
                     }
                 case .settings:
                     SettingsView()
+                case .stats:
+                    StatsView()
                 }
             }
             .sheet(isPresented: $askStudyOff) { StudyOffSheet() }
@@ -143,7 +147,16 @@ struct TodayCard: View {
                 Text("Dziś w serwisach").font(.subheadline.weight(.medium)).foregroundStyle(.white.opacity(0.85))
                 Text(total < 60 ? "0 min" : Usage.label(total)).font(.system(size: 38, weight: .bold, design: .rounded))
                     .foregroundStyle(.white)
-                Text("Bez limitu, tylko licznik.").font(.footnote).foregroundStyle(.white.opacity(0.75))
+                let days = Stats.lastDays(14, services: services.map(\.id))
+                let change = Stats.change(now: days.suffix(7).reduce(0) { $0 + $1.total },
+                                          before: days.prefix(7).reduce(0) { $0 + $1.total })
+                HStack {
+                    Text(change.map { "Tydzień: " + Stats.percentLabel($0) + " vs poprzedni" } ?? "Bez limitu, tylko licznik.")
+                        .font(.footnote).foregroundStyle(.white.opacity(0.85))
+                    Spacer()
+                    Label("Statystyki", systemImage: "chart.bar.fill")
+                        .font(.footnote.weight(.semibold)).foregroundStyle(.white)
+                }
             }
             .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -362,7 +375,7 @@ struct ServiceView: View {
                isPresented: Binding(get: { external != nil }, set: { if !$0 { external = nil } }),
                presenting: external) { url in
             Button("Anuluj", role: .cancel) {}
-            Button("Otwórz w Safari") { UIApplication.shared.open(url) }
+            Button(url.scheme?.hasPrefix("http") == true ? "Otwórz w Safari" : "Otwórz aplikację") { UIApplication.shared.open(url) }
         } message: { url in
             Text(url.absoluteString)
         }

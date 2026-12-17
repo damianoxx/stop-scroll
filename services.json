@@ -148,6 +148,14 @@
           "css": "css/snapchat-stories.css"
         },
         {
+          "id": "mobileOnlySnaps",
+          "name": "Snapy tylko na telefon: stuknij, by otworzyć w Snapchacie",
+          "css": "css/snapchat-mobile-only-snaps.css",
+          "hide": [
+            { "paths": "^/web", "openAppWithText": ["Otwórz aplikację mobilną, aby wyświetlić", "Open the mobile app to view"], "openAppURL": "snapchat://", "openAppClosest": ".vwM69" }
+          ]
+        },
+        {
           "id": "phoneLayout",
           "name": "Układ jak w aplikacji (lista, czat i snap na cały ekran)",
           "css": "css/snapchat-phone-layout.css"

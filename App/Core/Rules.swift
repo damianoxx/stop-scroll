@@ -111,6 +111,9 @@ struct HideRule: Codable, Equatable {
     var noAutoNext: Bool?          // cofnij, gdy strona sama przejdzie na inny film (grupa 1 w paths = id)
     var keepFirstSlide: Bool?      // przeglądarka filmów: zostaw pierwszy slajd, ukryj kolejne obok niego
     var slideHas: String?          // ...tylko slajd zawierający taki element (np. link do Reels)
+    var openAppWithText: [String]? // element z takim napisem po stuknięciu otwiera aplikację (openAppURL)
+    var openAppURL: String?        // tylko adres aplikacji, np. "snapchat://" (page.js odrzuca strony www)
+    var openAppClosest: String?    // który element ma reagować na stuknięcie (najbliższy pasujący)
 }
 
 /// Czas spędzony w serwisie, liczony lokalnie na telefonie (bez limitu, tylko licznik).
@@ -138,6 +141,78 @@ enum Usage {
         let min = Int(seconds) / 60
         if min < 1 { return "mniej niż 1 min" }
         return min < 60 ? "\(min) min" : "\(min / 60) h \(min % 60) min"
+    }
+}
+
+/// Statystyki z licznika Usage: dni, sumy, zmiana procentowa.
+enum Stats {
+    struct Day: Identifiable {
+        var date: Date
+        var seconds: [String: TimeInterval] // serwis -> sekundy
+        var id: Date { date }
+        var total: TimeInterval { seconds.values.reduce(0, +) }
+    }
+
+    /// Ostatnie `count` dni (najstarszy pierwszy), kończąc na dniu `ending`.
+    static func lastDays(_ count: Int, ending: Date = Date(), services: [String],
+                         _ defaults: UserDefaults = .standard) -> [Day] {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: ending)
+        return (0..<count).reversed().map { back in
+            let date = cal.date(byAdding: .day, value: -back, to: today)!
+            return Day(date: date, seconds: Dictionary(uniqueKeysWithValues: services.map {
+                ($0, Usage.today($0, at: date, defaults))
+            }))
+        }
+    }
+
+    /// Zmiana względem wcześniej (np. -0.25 = o 25% mniej). Brak danych wcześniej = nil.
+    static func change(now: Double, before: Double) -> Double? {
+        before > 0 ? (now - before) / before : nil
+    }
+
+    /// "−25%" / "+10%" / "bez zmian".
+    static func percentLabel(_ change: Double) -> String {
+        let p = Int((change * 100).rounded())
+        return p == 0 ? "bez zmian" : (p > 0 ? "+\(p)%" : "−\(-p)%")
+    }
+}
+
+/// Czas na całym telefonie, wpisywany ręcznie raz w tygodniu (średnia dzienna z Ustawień → Czas przed
+/// ekranem). iOS nie pozwala aplikacjom z darmowym Apple ID czytać tych danych samodzielnie.
+enum PhoneTime {
+    static let calendar: Calendar = {
+        var c = Calendar(identifier: .iso8601)
+        c.timeZone = .current
+        return c
+    }()
+    private static let day: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.calendar = calendar
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
+
+    /// Poniedziałek tygodnia, w którym jest data.
+    static func weekStart(_ date: Date) -> Date { calendar.dateInterval(of: .weekOfYear, for: date)!.start }
+    static func key(_ date: Date) -> String { "phone.\(day.string(from: weekStart(date)))" }
+
+    static func set(dailyMinutes: Int, week: Date, _ defaults: UserDefaults = .standard) {
+        defaults.set(max(0, dailyMinutes), forKey: key(week))
+    }
+
+    static func get(week: Date, _ defaults: UserDefaults = .standard) -> Int? {
+        defaults.object(forKey: key(week)) as? Int
+    }
+
+    /// Ostatnie `count` tygodni (najstarszy pierwszy) z wpisaną średnią albo nil.
+    static func history(_ count: Int, ending: Date = Date(), _ defaults: UserDefaults = .standard) -> [(week: Date, minutes: Int?)] {
+        let current = weekStart(ending)
+        return (0..<count).reversed().map { back in
+            let w = calendar.date(byAdding: .weekOfYear, value: -back, to: current)!
+            return (w, get(week: w, defaults))
+        }
     }
 }
 
@@ -205,6 +280,7 @@ struct PageData: Encodable {
     var css: String
     var rules: [HideRule]
     var stubServiceWorker = false
+    var desktopPlatform = false
 
     /// Skrypt wstrzykiwany do strony: lokalny page.js + te dane jako JSON. To samo w aplikacji i w testach WebKit.
     func script(engine: String) -> String {

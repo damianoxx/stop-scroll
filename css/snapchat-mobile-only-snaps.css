@@ -1,0 +1,11 @@
+/* Snap, którego Snapchat nie wysyła do przeglądarki (szyfrowanie end-to-end): page.js oznacza go
+   i stuknięcie otwiera aplikację Snapchat. Tu tylko podpowiedź pod komunikatem Snapchata. */
+[data-stopscroll-openapp] { cursor: pointer; }
+[data-stopscroll-openapp]::after {
+  content: "Stuknij, aby otworzyć w Snapchacie";
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #8b5cf6;
+}
