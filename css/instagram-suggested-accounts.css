@@ -1,0 +1,4 @@
+/* Propozycje kont: link "Zobacz wszystkie" i całe bloki z nim (reszta: blocksWithText w services.json) */
+article:has(a[href^="/explore/people/"]),
+div:has(> a[href^="/explore/people/"]),
+a[href^="/explore/people/"] { display: none !important; }

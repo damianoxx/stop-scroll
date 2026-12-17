@@ -4,7 +4,7 @@ import WebKit
 struct WebView: UIViewRepresentable {
     let service: Service
     let config: Config
-    let css: String
+    let script: String
     @Binding var external: URL?
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
@@ -18,18 +18,8 @@ struct WebView: UIViewRepresentable {
         // Bez "Safari" w nazwie przeglądarki Google może odmówić logowania.
         conf.applicationNameForUserAgent = desktop ? "Version/26.0 Safari/605.1.15" : "Version/26.0 Mobile/15E148 Safari/604.1"
 
-        // Lokalny skrypt aplikacji wstawia CSS jako tekst. adoptedStyleSheets omija blokady CSP stron.
-        let literal = String(decoding: try! JSONEncoder().encode(css), as: UTF8.self)
-        let js = """
-        (() => {
-          const s = new CSSStyleSheet();
-          s.replaceSync(\(literal));
-          const add = () => { if (!document.adoptedStyleSheets.includes(s)) document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; };
-          add();
-          setInterval(add, 1000);
-        })();
-        """
-        conf.userContentController.addUserScript(WKUserScript(source: js, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        // Lokalny page.js z danymi z repo (CSS i reguły ukrywania).
+        conf.userContentController.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
 
         let web = WKWebView(frame: .zero, configuration: conf)
         web.allowsBackForwardNavigationGestures = true

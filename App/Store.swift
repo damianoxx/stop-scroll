@@ -32,6 +32,15 @@ final class Store: ObservableObject {
         config = fresh
     }
 
+    private static let engine = try! String(contentsOf: Bundle.main.url(forResource: "page", withExtension: "js")!, encoding: .utf8)
+
+    /// Skrypt strony: lokalny page.js + dane (CSS i reguły) włączonych funkcji jako JSON.
+    func pageScript(for service: Service) -> String {
+        let data = PageData(css: css(for: service), rules: service.hideRules())
+        let json = String(decoding: try! JSONEncoder().encode(data), as: UTF8.self)
+        return "(function () {\nconst STOPSCROLL_DATA = \(json);\n\(Self.engine)\n})();"
+    }
+
     /// CSS włączonych funkcji serwisu.
     func css(for service: Service) -> String {
         service.cssPaths().compactMap { path in

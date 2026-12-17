@@ -47,6 +47,10 @@ struct Service: Codable, Identifiable {
         activeFeatures(defaults).compactMap(\.css).filter(Config.isSafePath)
     }
 
+    func hideRules(_ defaults: UserDefaults = .standard) -> [HideRule] {
+        activeFeatures(defaults).flatMap { $0.hide ?? [] }
+    }
+
     /// Nowy adres albo nil, gdy strona jest dozwolona. Reguły sprawdzają "ścieżka?zapytanie".
     func redirect(_ url: URL, _ defaults: UserDefaults = .standard) -> URL? {
         guard let host = url.host, Config.matches(host, domains),
@@ -70,6 +74,24 @@ struct Feature: Codable, Identifiable {
     var name: String
     var css: String?
     var redirects: [Redirect]?
+    var hide: [HideRule]?
+}
+
+/// Co ukryć na stronach pasujących do `paths` (regex na "ścieżka?zapytanie"). Wykonuje to App/page.js.
+struct HideRule: Codable, Equatable {
+    var paths: String
+    var item: String?              // element posta, domyślnie "article"
+    var olderThanDays: Double?     // ukryj posty starsze niż tyle dni
+    var cut: Bool?                 // ...i wszystko za pierwszym starym (feed po kolei w czasie)
+    var keepFirst: Bool?           // zostaw pierwszy post, ukryj wszystko pod nim
+    var itemsWithText: [String]?   // ukryj posty z takim napisem
+    var blocksWithText: [String]?  // ukryj blok z takim napisem poza postami
+}
+
+/// Dane dla App/page.js: CSS i reguły włączonych funkcji.
+struct PageData: Encodable {
+    var css: String
+    var rules: [HideRule]
 }
 
 struct Redirect: Codable {

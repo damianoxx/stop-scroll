@@ -85,11 +85,51 @@ final class RulesTests: XCTestCase {
                 let css = try XCTUnwrap(f.css, "\(s.id).\(f.id) bez CSS")
                 XCTAssertTrue(Config.isSafePath(css))
                 XCTAssertTrue(FileManager.default.fileExists(atPath: Self.root.appendingPathComponent(css).path), css)
-                XCTAssertFalse(f.redirects?.isEmpty ?? true, "\(s.id).\(f.id) bez przekierowań")
+                XCTAssertFalse((f.redirects ?? []).isEmpty && (f.hide ?? []).isEmpty, "\(s.id).\(f.id) nic nie robi")
                 for r in f.redirects ?? [] { XCTAssertNoThrow(try NSRegularExpression(pattern: r.from)) }
+                for h in f.hide ?? [] {
+                    XCTAssertNoThrow(try NSRegularExpression(pattern: h.paths))
+                    XCTAssertTrue(h.olderThanDays != nil || h.keepFirst == true || h.itemsWithText != nil || h.blocksWithText != nil,
+                                  "\(s.id).\(f.id): reguła hide nic nie ukrywa")
+                }
             }
         }
         XCTAssertFalse(Config.isSafePath("css/../services.json"))
         XCTAssertFalse(Config.isSafePath("/etc/passwd"))
+    }
+
+    /// Czy reguły ukrywania danej funkcji działają na ścieżce (tak jak w page.js: regex na "ścieżka?zapytanie").
+    func hides(_ feature: String, _ path: String, where pick: (HideRule) -> Bool = { _ in true }) -> Bool {
+        let f = service("instagram").features.first { $0.id == feature }!
+        return (f.hide ?? []).filter(pick).contains { rule in
+            let re = try! NSRegularExpression(pattern: rule.paths)
+            return re.firstMatch(in: path, range: NSRange(path.startIndex..., in: path)) != nil
+        }
+    }
+
+    func testHideRulePaths() {
+        XCTAssertTrue(hides("oldPosts", "/?variant=following", where: { $0.cut == true }), "ucinanie w feedzie obserwowanych")
+        XCTAssertFalse(hides("oldPosts", "/", where: { $0.cut == true }), "zwykły feed nie jest po kolei w czasie")
+        XCTAssertTrue(hides("oldPosts", "/"))
+        XCTAssertFalse(hides("oldPosts", "/p/Ab_1/"), "stary post wysłany w wiadomości ma się otworzyć")
+        XCTAssertFalse(hides("oldPosts", "/someone/"))
+        XCTAssertTrue(hides("singlePost", "/p/Ab_1/"))
+        XCTAssertTrue(hides("singlePost", "/reel/Ab_1/"))
+        XCTAssertFalse(hides("singlePost", "/direct/t/123/"))
+        XCTAssertFalse(hides("singlePost", "/"))
+        XCTAssertTrue(hides("suggestedAccounts", "/?variant=following"))
+        XCTAssertFalse(hides("suggestedAccounts", "/explore/search/"))
+    }
+
+    func testToggleOffDisablesHideRules() throws {
+        let ig = service("instagram")
+        XCTAssertTrue(ig.hideRules(defaults).contains { $0.olderThanDays != nil })
+        defaults.set(false, forKey: Prefs.key(ig, ig.features.first { $0.id == "oldPosts" }!))
+        XCTAssertFalse(ig.hideRules(defaults).contains { $0.olderThanDays != nil })
+        XCTAssertTrue(ig.hideRules(defaults).contains { $0.keepFirst == true })
+
+        let json = String(decoding: try JSONEncoder().encode(PageData(css: "a{}", rules: ig.hideRules(defaults))), as: UTF8.self)
+        XCTAssertFalse(json.contains("null"), "page.js dostaje tylko ustawione pola")
+        XCTAssertTrue(json.contains("\"keepFirst\":true"))
     }
 }

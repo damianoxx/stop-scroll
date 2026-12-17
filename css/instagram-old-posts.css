@@ -1,0 +1,9 @@
+/* Koniec feedu po ucięciu starych postów */
+html[data-stopscroll-cut] main::after {
+  content: "To wszystko z ostatnich 2 dni";
+  display: block;
+  padding: 32px 16px 120px;
+  text-align: center;
+  color: #8e8e8e;
+  font: 15px -apple-system, system-ui, sans-serif;
+}

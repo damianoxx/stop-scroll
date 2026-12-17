@@ -1,4 +1,2 @@
-/* "Proponowane dla Ciebie" (konta i posty) w feedzie */
-article:has(a[href^="/explore/people/"]),
-div:has(> a[href^="/explore/people/"]),
-a[href^="/explore/people/"] { display: none !important; }
+/* Proponowane posty: główną robotę robi feed "Obserwowani" (przekierowanie) i ukrywanie postów
+   z napisem "Proponowane dla Ciebie" (hide w services.json). Tu nic więcej nie trzeba. */

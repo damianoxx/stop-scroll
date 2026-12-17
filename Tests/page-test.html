@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<!-- Test App/page.js na sztucznych stronach. Wynik w #result: PASS albo FAIL. -->
+<meta charset="utf-8">
+<pre id="result">RUNNING</pre>
+<script>
+  const STOPSCROLL_DATA = {
+    test: true,
+    css: '',
+    rules: [
+      { paths: '^/(\\?.*)?$', olderThanDays: 2 },
+      { paths: '^/\\?variant=following', olderThanDays: 2, cut: true },
+      { paths: '^/(\\?.*)?$', itemsWithText: ['Proponowane dla Ciebie'] },
+      { paths: '^/(\\?.*)?$', blocksWithText: ['Propozycje dla Ciebie', 'Suggested for you'] },
+      { paths: '^/(p|reel|reels)/[\\w-]+', keepFirst: true },
+    ],
+  };
+</script>
+<script src="../App/page.js"></script>
+<script>
+  const NOW = Date.parse('2026-12-17T12:00:00Z');
+  const FEED = `
+    <main><div>
+      <div id="stories">relacje</div>
+      <div id="list">
+        <article id="a1"><time datetime="2026-12-16T12:00:00Z"></time>1 dzień</article>
+        <div id="sugg"><div><span> Propozycje dla Ciebie </span></div><button>Obserwuj</button></div>
+        <article id="a2"><time datetime="2026-12-15T13:00:00Z"></time>prawie 2 dni</article>
+        <article id="ad"><span>Proponowane dla Ciebie</span><time datetime="2026-12-17T10:00:00Z"></time></article>
+        <article id="a3"><time datetime="2026-12-14T12:00:00Z"></time>3 dni</article>
+        <article id="a4"><time datetime="2026-12-16T00:00:00Z"></time>nowy, ale za starym</article>
+        <article id="nodate">bez daty</article>
+      </div>
+      <div id="loader">kółko</div>
+    </div></main>
+    <nav id="nav">dolny pasek</nav>`;
+  const POST = `
+    <main><div>
+      <div id="wrap"><article id="post"><time datetime="2026-12-01T00:00:00Z"></time><video></video></article></div>
+      <div id="more">Więcej postów <a href="/p/y/"><img></a></div>
+    </div></main>
+    <nav id="nav">dolny pasek</nav>`;
+  const EMPTY = `<main><div id="only"><span>Suggested for you</span></div></main>`;
+
+  const fails = [];
+  const doc = (html) => {
+    const d = document.implementation.createHTMLDocument('t');
+    d.body.innerHTML = html;
+    return d;
+  };
+  const check = (name, d, hidden, visible) => {
+    for (const id of hidden) if (!d.getElementById(id).hasAttribute('data-stopscroll-hidden')) fails.push(`${name}: #${id} powinien być ukryty`);
+    for (const id of visible) if (d.getElementById(id).hasAttribute('data-stopscroll-hidden')) fails.push(`${name}: #${id} powinien być widoczny`);
+  };
+  const apply = window.__stopscrollApply;
+
+  try {
+    let d = doc(FEED);
+    apply('/?variant=following', d, NOW);
+    check('feed obserwowanych', d, ['sugg', 'ad', 'a3', 'a4', 'nodate', 'loader'], ['a1', 'a2', 'stories', 'nav']);
+    if (!d.documentElement.hasAttribute('data-stopscroll-cut')) fails.push('feed obserwowanych: brak data-stopscroll-cut');
+    if (d.documentElement.getAttribute('data-stopscroll-path') !== '/?variant=following') fails.push('brak data-stopscroll-path');
+
+    apply('/', d, NOW); // ten sam dokument: zwykły feed nie ucina, poprzednie ukrycia znikają
+    check('zwykły feed', d, ['sugg', 'ad', 'a3'], ['a1', 'a2', 'a4', 'nodate', 'loader', 'stories', 'nav']);
+    if (d.documentElement.hasAttribute('data-stopscroll-cut')) fails.push('zwykły feed: data-stopscroll-cut został');
+
+    apply('/direct/inbox/', d, NOW);
+    check('wiadomości', d, [], ['sugg', 'ad', 'a3', 'a4', 'loader']);
+
+    d = doc(POST);
+    apply('/reel/abc_1/', d, NOW);
+    check('otwarty film', d, ['more'], ['post', 'wrap', 'nav']);
+    apply('/p/abc_1/', d, NOW);
+    check('otwarty post', d, ['more'], ['post', 'wrap', 'nav']);
+
+    d = doc(EMPTY);
+    apply('/', d, NOW);
+    check('pusty feed', d, [], ['only']);
+  } catch (e) {
+    fails.push('wyjątek: ' + e);
+  }
+  document.getElementById('result').textContent = fails.length ? 'FAIL\n' + fails.join('\n') : 'PASS';
+</script>

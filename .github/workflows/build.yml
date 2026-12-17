@@ -16,6 +16,13 @@ jobs:
       - name: Test (przekierowania, domeny, przełączniki)
         run: swift test
 
+      - name: Test skryptu strony (stare posty, propozycje, otwarty post)
+        run: |
+          "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --disable-gpu \
+            --allow-file-access-from-files --dump-dom "file://$PWD/Tests/page-test.html" > page-test.out
+          grep -A20 'id="result"' page-test.out | head -20
+          grep -q '<pre id="result">PASS</pre>' page-test.out
+
       - name: Projekt Xcode
         run: brew install xcodegen && xcodegen
 

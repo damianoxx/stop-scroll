@@ -13,22 +13,44 @@ struct StopScrollApp: App {
     }
 }
 
+enum Route: Hashable {
+    case service(String)
+    case settings
+}
+
 struct HomeView: View {
     @EnvironmentObject var store: Store
+    @State private var path: [Route] = []
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             List {
                 Section {
                     ForEach(store.config.services) { service in
-                        NavigationLink(service.name) { ServiceView(service: service) }
+                        NavigationLink(service.name, value: Route.service(service.id))
                     }
                 }
                 Section {
-                    NavigationLink("Ustawienia") { SettingsView() }
+                    NavigationLink("Ustawienia", value: Route.settings)
                 }
             }
             .navigationTitle("Stop Scroll")
+            .navigationDestination(for: Route.self) { route in
+                switch route {
+                case .service(let id):
+                    if let service = store.config.services.first(where: { $0.id == id }) {
+                        ServiceView(service: service)
+                    }
+                case .settings:
+                    SettingsView()
+                }
+            }
+        }
+        // stopscroll://instagram otwiera od razu Instagram (np. ze Skrótu przy ikonie Instagrama).
+        // Gdy ten serwis jest już otwarty, zostaje tam, gdzie był.
+        .onOpenURL { url in
+            guard let id = url.host, store.config.services.contains(where: { $0.id == id }) else { return }
+            if path.first != .service(id) { path = [.service(id)] }
         }
     }
 }
@@ -75,7 +97,7 @@ struct ServiceView: View {
     @State private var external: URL?
 
     var body: some View {
-        WebView(service: service, config: store.config, css: store.css(for: service), external: $external)
+        WebView(service: service, config: store.config, script: store.pageScript(for: service), external: $external)
             .ignoresSafeArea(edges: .bottom)
             .navigationTitle(service.name)
             .navigationBarTitleDisplayMode(.inline)

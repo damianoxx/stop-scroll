@@ -36,6 +36,34 @@
           "css": "css/instagram-suggested.css",
           "redirects": [
             { "from": "^/$", "to": "/?variant=following" }
+          ],
+          "hide": [
+            { "paths": "^/(\\?.*)?$", "itemsWithText": ["Suggested for you", "Proponowane dla Ciebie", "Propozycje dla Ciebie", "Sugerowane dla Ciebie", "Suggested posts", "Proponowane posty"] }
+          ]
+        },
+        {
+          "id": "suggestedAccounts",
+          "name": "Propozycje kont do obserwowania",
+          "css": "css/instagram-suggested-accounts.css",
+          "hide": [
+            { "paths": "^/(\\?.*)?$", "blocksWithText": ["Suggested for you", "Suggestions for you", "Propozycje dla Ciebie", "Proponowane dla Ciebie", "Sugerowane dla Ciebie", "Proponowane konta", "Propozycje kont"] }
+          ]
+        },
+        {
+          "id": "oldPosts",
+          "name": "Posty starsze niż 2 dni",
+          "css": "css/instagram-old-posts.css",
+          "hide": [
+            { "paths": "^/(\\?.*)?$", "olderThanDays": 2 },
+            { "paths": "^/\\?variant=following", "olderThanDays": 2, "cut": true }
+          ]
+        },
+        {
+          "id": "singlePost",
+          "name": "Przewijanie pod otwartym postem lub filmem",
+          "css": "css/instagram-single-post.css",
+          "hide": [
+            { "paths": "^/(p|reel|reels)/[\\w-]+", "keepFirst": true }
           ]
         }
       ]

@@ -7,19 +7,31 @@ targets:
     type: application
     platform: iOS
     sources:
-      - App
+      - path: App
+        excludes:
+          - page.js
+          - Info.plist
+      - path: App/page.js
+        buildPhase: resources
       - path: services.json
         buildPhase: resources
       - path: css
         type: folder
         buildPhase: resources
+    info:
+      path: App/Info.plist # tworzy XcodeGen; reszta kluczy niżej (INFOPLIST_KEY_*)
+      properties:
+        CFBundleURLTypes:
+          - CFBundleURLName: com.damianoxx.stopscroll
+            CFBundleURLSchemes: [stopscroll]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.damianoxx.stopscroll
-        MARKETING_VERSION: "1.0"
-        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "1.1"
+        CURRENT_PROJECT_VERSION: "2"
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Stop Scroll
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
