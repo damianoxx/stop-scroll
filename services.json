@@ -59,6 +59,14 @@
           ]
         },
         {
+          "id": "dmReels",
+          "name": "Przewijanie pod Reelem z wiadomości",
+          "css": "css/instagram-dm-reels.css",
+          "hide": [
+            { "paths": "^/direct/", "item": "video", "keepFirstSlide": true, "slideHas": "a[href*='/reels/']" }
+          ]
+        },
+        {
           "id": "ads",
           "name": "Reklamy w feedzie",
           "css": "css/instagram-ads.css",

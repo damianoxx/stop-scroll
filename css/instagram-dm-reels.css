@@ -1,0 +1,3 @@
+/* Reel otwarty z wiadomości: zostaje tylko on. Kolejne, obce Reelsy leżą w pojemniku zaraz za pierwszym.
+   Klasy z "Zgłoś stronę" (17.12.2026); gdy Instagram je zmieni, page.js (keepFirstSlide) i tak działa. */
+html[data-stopscroll-path^="/direct/"] .x78zum5.x3ieub6.x1us19tq + div { display: none !important; }

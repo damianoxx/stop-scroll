@@ -86,6 +86,8 @@ struct HideRule: Codable, Equatable {
     var itemsWithText: [String]?   // ukryj posty z takim napisem
     var blocksWithText: [String]?  // ukryj blok z takim napisem poza postami
     var noAutoNext: Bool?          // cofnij, gdy strona sama przejdzie na inny film (grupa 1 w paths = id)
+    var keepFirstSlide: Bool?      // przeglądarka filmów: zostaw pierwszy slajd, ukryj kolejne obok niego
+    var slideHas: String?          // ...tylko slajd zawierający taki element (np. link do Reels)
 }
 
 /// Czas spędzony w serwisie, liczony lokalnie na telefonie (bez limitu, tylko licznik).

@@ -114,7 +114,7 @@ final class RulesTests: XCTestCase {
                 for r in f.redirects ?? [] { XCTAssertNoThrow(try NSRegularExpression(pattern: r.from)) }
                 for h in f.hide ?? [] {
                     XCTAssertNoThrow(try NSRegularExpression(pattern: h.paths))
-                    XCTAssertTrue(h.olderThanDays != nil || h.keepFirst == true || h.itemsWithText != nil || h.blocksWithText != nil || h.noAutoNext == true,
+                    XCTAssertTrue(h.olderThanDays != nil || h.keepFirst == true || h.itemsWithText != nil || h.blocksWithText != nil || h.noAutoNext == true || h.keepFirstSlide == true,
                                   "\(s.id).\(f.id): reguła hide nic nie ukrywa")
                 }
             }
@@ -149,6 +149,8 @@ final class RulesTests: XCTestCase {
         XCTAssertTrue(hides("ads", "/?variant=following"))
         XCTAssertTrue(hides("ads", "/"))
         XCTAssertFalse(hides("ads", "/p/Ab_1/"), "otwarty post nie jest feedem")
+        XCTAssertTrue(hides("dmReels", "/direct/t/123/"))
+        XCTAssertFalse(hides("dmReels", "/"), "tylko w wiadomościach")
         XCTAssertTrue(hides("suggestedAccounts", "/?variant=following"))
         XCTAssertFalse(hides("suggestedAccounts", "/explore/search/"))
     }

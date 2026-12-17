@@ -14,6 +14,7 @@
       { paths: '^/(\\?.*)?$', blocksWithText: ['Propozycje dla Ciebie', 'Suggested for you'] },
       { paths: '^/([\\w.]+/)?(p|reel|reels)/[\\w-]+', keepFirst: true },
       { paths: '^/watch\\?(?:.*&)?v=([\\w-]+)', noAutoNext: true },
+      { paths: '^/direct/', item: 'video', keepFirstSlide: true, slideHas: "a[href*='/reels/']" },
     ],
   };
 </script>
@@ -64,6 +65,13 @@
     apply('/?variant=following', d, NOW);
     check('feed obserwowanych', d, ['sugg', 'ad', 'spons1', 'spons2', 'a3', 'a4', 'nodate', 'loader'], ['a1', 'a2', 'caption', 'stories', 'nav']);
     if (!d.documentElement.hasAttribute('data-stopscroll-cut')) fails.push('feed obserwowanych: brak data-stopscroll-cut');
+    // Szybkie przewijanie: powtórka na tej samej stronie nie może zmieniać żadnych atrybutów.
+    const mo = new MutationObserver(() => {});
+    mo.observe(d, { attributes: true, subtree: true });
+    apply('/?variant=following', d, NOW);
+    const churn = mo.takeRecords().length;
+    mo.disconnect();
+    if (churn) fails.push(`wydajność: powtórka zmieniła ${churn} atrybutów`);
     if (d.documentElement.getAttribute('data-stopscroll-path') !== '/?variant=following') fails.push('brak data-stopscroll-path');
 
     apply('/', d, NOW); // ten sam dokument: zwykły feed nie ucina, poprzednie ukrycia znikają
@@ -94,6 +102,15 @@
       if (dump.includes(secret)) fails.push('zgłoszenie strony zawiera: ' + secret);
     for (const need of ['[href=/*/?igsh=*]', '×3', 'article.post', '[aria-label]', '[src]', '[datetime]', '(tekst: 12 zn.)'])
       if (!dump.includes(need)) fails.push('zgłoszenie strony bez: ' + need);
+
+    // Reel z wiadomości: zwykły film w czacie zostaje, w przeglądarce Reelsów tylko pierwszy.
+    d = doc(`<div id="thread"><div class="msg"><video id="chatvid"></video></div><div class="msg">wiadomość</div></div>
+      <div id="viewer"><div id="scroll">
+        <div id="w1"><div id="s1"><video></video><a href="/kolega/reels/">kolega</a></div></div>
+        <div id="moreReels"><div id="s2"><video></video><a href="/reels/audio/1/">audio</a></div><div id="s3"><video></video></div><div id="spin">kółko</div></div>
+      </div></div>`);
+    apply('/direct/t/123/', d, NOW);
+    check('reel z wiadomości', d, ['moreReels'], ['thread', 'chatvid', 'w1', 's1', 'viewer', 'scroll']);
 
     d = doc(EMPTY);
     apply('/', d, NOW);

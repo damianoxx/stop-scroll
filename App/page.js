@@ -1,8 +1,10 @@
-// Stop Scroll: lokalny skrypt aplikacji (nie jest pobierany z sieci).
+// Stop Scrolling: lokalny skrypt aplikacji (nie jest pobierany z sieci).
 // Z repo przychodzą tylko dane: STOPSCROLL_DATA = { css, rules } z services.json i plików CSS.
 (() => {
   const data = STOPSCROLL_DATA;
   const HIDDEN = 'data-stopscroll-hidden';
+  const PATH = 'data-stopscroll-path';
+  const CUT = 'data-stopscroll-cut';
   const DAY = 864e5;
 
   const sheet = new CSSStyleSheet();
@@ -11,10 +13,13 @@
     if (!document.adoptedStyleSheets.includes(sheet)) document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
   };
 
-  const hide = (el) => el.setAttribute(HIDDEN, '');
+  // Atrybut zmieniamy tylko, gdy trzeba: każda zmiana to przeliczenie stylu (przy szybkim przewijaniu = czarny ekran).
+  const hide = (el) => el.hasAttribute(HIDDEN) || el.setAttribute(HIDDEN, '');
   const has = (el, item) => el.matches(item) || el.querySelector(item) !== null;
+  const regex = new Map();
+  const re = (p) => regex.get(p) ?? regex.set(p, new RegExp(p)).get(p);
 
-  // Ukrywa wszystko, co stoi za el na stronie (aż do <main>), razem z kółkiem doczytywania.
+  // Ukrywa wszystko, co stoi za el na stronie (aż do root), razem z kółkiem doczytywania.
   // Ukryte kółko nie jest widoczne, więc strona przestaje doczytywać kolejne posty.
   const hideAfter = (el, root) => {
     for (let n = el; n && n !== root; n = n.parentElement)
@@ -27,39 +32,48 @@
     return now - when > days * DAY; // brak daty (NaN) = nie ukrywaj
   };
 
-  // Elementy z dokładnie takim napisem. Łapie też napis pocięty na kawałki
-  // (<span>Spon</span><span>sorowane</span>), sprawdzając krótki tekst 2 poziomy wyżej.
-  const textNodes = (root, texts) => {
-    const wanted = texts.map((t) => t.toLowerCase());
-    const found = new Set();
-    const walk = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    for (let t; (t = walk.nextNode()); ) {
-      if (wanted.includes(t.data.trim().toLowerCase())) {
-        found.add(t.parentElement);
+  // Jedno przejście po tekście strony dla wszystkich napisów naraz, z pominięciem już ukrytych części.
+  // Łapie też napis pocięty na kawałki (<span>Spon</span><span>sorowane</span>): krótki tekst 2 poziomy wyżej.
+  const textMatches = (root, wanted) => {
+    const found = new Map(); // element -> napis
+    const walk = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+      acceptNode: (n) => (n.nodeType === 1 && n.hasAttribute(HIDDEN) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+    });
+    for (let n; (n = walk.nextNode()); ) {
+      if (n.nodeType !== 3) continue;
+      const own = n.data.trim().toLowerCase();
+      if (!own || own.length > 40) continue;
+      if (wanted.has(own)) {
+        found.set(n.parentElement, own);
         continue;
       }
-      for (let e = t.parentElement, i = 0; e && e !== root && i < 3; e = e.parentElement, i++) {
+      for (let e = n.parentElement, i = 0; e && e !== root && i < 3 && e.childElementCount <= 8; e = e.parentElement, i++) {
         const s = e.textContent.trim().toLowerCase();
         if (s.length > 40) break;
-        if (wanted.includes(s)) {
-          found.add(e);
+        if (wanted.has(s)) {
+          found.set(e, s);
           break;
         }
       }
     }
-    return [...found];
+    return found;
   };
+  const lower = (list) => new Set((list ?? []).map((t) => t.toLowerCase()));
 
-  // path = ścieżka + zapytanie, np. "/?variant=following". Zwraca liczbę ukrytych elementów (do testu).
+  // path = ścieżka + zapytanie, np. "/?variant=following".
   function apply(path, doc, now) {
     const html = doc.documentElement;
-    html.setAttribute('data-stopscroll-path', path); // CSS z repo może celować w konkretne strony
-    doc.querySelectorAll(`[${HIDDEN}]`).forEach((el) => el.removeAttribute(HIDDEN));
+    if (html.getAttribute(PATH) !== path) {
+      html.setAttribute(PATH, path); // CSS z repo może celować w konkretne strony
+      doc.querySelectorAll(`[${HIDDEN}]`).forEach((el) => el.removeAttribute(HIDDEN)); // nowa strona: od nowa
+    }
     let cut = false;
-    const root = doc.querySelector('main');
-    if (root) {
-      for (const rule of data.rules) {
-        if (!new RegExp(rule.paths).test(path)) continue;
+    const root = doc.querySelector('main') || doc.body; // wiadomości na Instagramie nie mają <main>
+    const rules = data.rules.filter((r) => re(r.paths).test(path));
+    if (root && rules.length) {
+      const allTexts = new Set(rules.flatMap((r) => [...lower(r.itemsWithText), ...lower(r.blocksWithText)]));
+      const matches = allTexts.size ? textMatches(root, allTexts) : new Map();
+      for (const rule of rules) {
         const item = rule.item || 'article';
         const items = [...root.querySelectorAll(item)];
         if (!items.length) continue; // strona jeszcze się nie załadowała
@@ -72,20 +86,38 @@
           }
         }
         if (rule.keepFirst) hideAfter(items[0], root);
-        if (rule.itemsWithText) textNodes(root, rule.itemsWithText).forEach((el) => {
-          const it = el.closest(item);
-          if (it) hide(it);
-        });
-        if (rule.blocksWithText) textNodes(root, rule.blocksWithText).forEach((el) => {
-          if (el === root || el.closest(item)) return;
-          let block = el;
-          while (block.parentElement !== root && !has(block.parentElement, item)) block = block.parentElement;
-          hide(block);
-        });
+        // Przeglądarka filmów (np. Reel z wiadomości): pierwszy "slajd" zostaje, kolejne obok niego znikają.
+        // Slajd = największy element wokół filmu, w którym jest tylko ten jeden film.
+        if (rule.keepFirstSlide) {
+          for (const it of items) {
+            let slide = it;
+            while (slide.parentElement && slide.parentElement !== root && slide.parentElement.querySelectorAll(item).length === 1)
+              slide = slide.parentElement;
+            if (rule.slideHas && !slide.querySelector(rule.slideHas)) continue; // np. zwykły film w czacie
+            for (let s = slide.nextElementSibling; s; s = s.nextElementSibling) hide(s);
+            break;
+          }
+        }
+        if (rule.itemsWithText) {
+          const want = lower(rule.itemsWithText);
+          for (const [el, text] of matches) {
+            if (!want.has(text)) continue;
+            const it = el.closest(item);
+            if (it) hide(it);
+          }
+        }
+        if (rule.blocksWithText) {
+          const want = lower(rule.blocksWithText);
+          for (const [el, text] of matches) {
+            if (!want.has(text) || el === root || el.closest(item)) continue;
+            let block = el;
+            while (block.parentElement !== root && !has(block.parentElement, item)) block = block.parentElement;
+            hide(block);
+          }
+        }
       }
     }
-    html.toggleAttribute('data-stopscroll-cut', cut);
-    return doc.querySelectorAll(`[${HIDDEN}]`).length;
+    if (html.hasAttribute(CUT) !== cut) html.toggleAttribute(CUT, cut);
   }
 
   // Autoodtwarzanie następnego: strona sama przeszła z jednego filmu (paths, grupa 1 = id) na inny,
@@ -95,8 +127,7 @@
     if (sinceTouch < TOUCH_MS) return false;
     return data.rules.some((rule) => {
       if (!rule.noAutoNext) return false;
-      const re = new RegExp(rule.paths);
-      const a = re.exec(prev), b = re.exec(path);
+      const a = re(rule.paths).exec(prev), b = re(rule.paths).exec(path);
       return !!a && !!b && (a[1] ?? a[0]) !== (b[1] ?? b[0]);
     });
   }
@@ -113,10 +144,8 @@
 
   addSheet();
   setInterval(addSheet, 1000);
-  let queued = false;
   let prevPath = location.pathname + location.search;
   const run = () => {
-    queued = false;
     addSheet();
     try {
       const path = location.pathname + location.search;
@@ -130,10 +159,16 @@
       console.error('stop-scroll', e); // zła reguła z repo nie może zepsuć strony
     }
   };
+  // Najwyżej co 250 ms, nie przy każdej klatce przewijania.
+  const GAP = 250;
+  let timer = 0;
+  let last = 0;
   new MutationObserver(() => {
-    if (!queued) {
-      queued = true;
-      requestAnimationFrame(run);
-    }
+    if (timer) return;
+    timer = setTimeout(() => {
+      timer = 0;
+      last = Date.now();
+      run();
+    }, Math.max(0, GAP - (Date.now() - last)));
   }).observe(document, { childList: true, subtree: true });
 })();
